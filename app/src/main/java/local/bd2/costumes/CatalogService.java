@@ -1,0 +1,109 @@
+package local.bd2.costumes;
+
+import android.content.Context;
+import android.os.Binder;
+import android.os.ParcelFileDescriptor;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+
+public final class CatalogService extends ICatalogService.Stub {
+    private static final String GAME = "com.neowizgames.game.browndust2";
+    private static final File GAME_FILES = new File("/sdcard/Android/data/" + GAME + "/files");
+    private static final long MAX_BYTES = 100_000_000;
+    private final int owner;
+
+    public CatalogService(Context context) { owner = context.getApplicationInfo().uid; }
+
+    private void authorize() {
+        if (Binder.getCallingUid() != owner) throw new SecurityException("Unauthorized catalog request");
+    }
+
+    private File resolve(String bundlePath) throws IOException {
+        if (bundlePath == null) return new File(GAME_FILES, "com.unity.addressables/catalog_alpha.json");
+        if (!bundlePath.matches("[a-f0-9]{32}/[a-f0-9]{32}")) throw new IOException("缓存资源路径无效。");
+        File shared = new File(GAME_FILES, "UnityCache/Shared");
+        File target = new File(shared, bundlePath + "/__data");
+        if (!target.getCanonicalPath().startsWith(shared.getCanonicalPath() + File.separator)) {
+            throw new IOException("缓存资源路径无效。");
+        }
+        return target;
+    }
+
+    @Override public synchronized String readFile(String bundlePath, ParcelFileDescriptor destination) {
+        authorize();
+        try (FileOutputStream output = new ParcelFileDescriptor.AutoCloseOutputStream(destination)) {
+            File selected = resolve(bundlePath);
+            if (!selected.isFile()) throw new IOException("找不到对应的游戏资源文件，请检查资源下载状态和版本。");
+            if (selected.length() > MAX_BYTES) throw new IOException("资源文件大小超出支持范围。");
+            try (FileInputStream input = new FileInputStream(selected)) {
+                byte[] buffer = new byte[65536];
+                for (int read; (read = input.read(buffer)) >= 0;) output.write(buffer, 0, read);
+                output.getFD().sync();
+            }
+            return null;
+        } catch (IOException error) { return error.getMessage(); }
+    }
+
+    @Override public synchronized String replaceFile(String bundlePath, ParcelFileDescriptor before, ParcelFileDescriptor after,
+                                                        String fromHash, String toHash) {
+        authorize();
+        try (FileInputStream backup = new ParcelFileDescriptor.AutoCloseInputStream(before);
+             FileInputStream replacement = new ParcelFileDescriptor.AutoCloseInputStream(after)) {
+            File selected = resolve(bundlePath);
+            long size = selected.length(), newSize = after.getStatSize();
+            if (size <= 0 || size > MAX_BYTES || before.getStatSize() != size || newSize <= 0 || newSize > MAX_BYTES) {
+                throw new IOException("资源文件大小不匹配。");
+            }
+            if (!PhoneCatalog.hash(backup).equals(fromHash) || !PhoneCatalog.hash(replacement).equals(toHash)) {
+                throw new IOException("备份或替换索引校验失败。");
+            }
+            if (!PhoneCatalog.hash(selected).equals(fromHash)) throw new IOException("资源文件已有变化，请重试。");
+            requireGameClosed();
+            try (RandomAccessFile target = new RandomAccessFile(selected, "rw")) {
+                try {
+                    write(target, replacement, newSize);
+                    if (!PhoneCatalog.hash(selected).equals(toHash)) throw new IOException("写入后的校验失败。");
+                } catch (IOException failed) {
+                    try {
+                        write(target, backup, size);
+                        if (!PhoneCatalog.hash(selected).equals(fromHash)) throw new IOException("回滚校验失败。");
+                    } catch (IOException rollback) {
+                        return "写入和自动恢复失败，原始备份仍保存在应用内。";
+                    }
+                    return "写入失败，已恢复本次操作前的索引。";
+                }
+            }
+            return null;
+        } catch (IOException error) { return error.getMessage(); }
+    }
+
+    private static void write(RandomAccessFile target, FileInputStream input, long size) throws IOException {
+        input.getChannel().position(0);
+        target.seek(0);
+        byte[] buffer = new byte[65536];
+        long total = 0;
+        for (int read; (read = input.read(buffer)) >= 0;) {
+            total += read;
+            if (total > size) throw new IOException("资源索引大小已变。");
+            target.write(buffer, 0, read);
+        }
+        if (total != size) throw new IOException("资源索引写入不完整。");
+        target.setLength(size);
+        target.getFD().sync();
+    }
+
+    private static void requireGameClosed() throws IOException {
+        try {
+            Process check = new ProcessBuilder("/system/bin/pidof", GAME).start();
+            if (check.waitFor() != 1) throw new IOException("请从系统设置强行停止游戏后重试。");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IOException("检查游戏状态时被中断。", interrupted);
+        }
+    }
+
+    @Override public void destroy() { System.exit(0); }
+}

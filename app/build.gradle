@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'local.bd2.costumes'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'local.bd2.costumes'
+        minSdk 26
+        targetSdk 34
+        versionCode 11
+        versionName '2.0'
+    }
+
+    buildFeatures {
+        aidl true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    sourceSets.main.assets.srcDir 'local-assets'
+}
+
+dependencies {
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+}
