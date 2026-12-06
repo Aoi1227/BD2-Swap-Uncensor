@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.widget.Toast;
@@ -16,14 +15,11 @@ final class UpdateCheck {
     private static final String REPOSITORY = "Aoi1227/BD2-Swap-Uncensor";
     static final String PROJECT = "https://github.com/" + REPOSITORY;
     private static final String LATEST = PROJECT + "/releases/latest";
-    private static final long AUTO_INTERVAL = 12L * 60 * 60 * 1000;
     private final Activity activity;
-    private final SharedPreferences preferences;
     private boolean checking;
 
     UpdateCheck(Activity activity) {
         this.activity = activity;
-        preferences = activity.getSharedPreferences("updates", Activity.MODE_PRIVATE);
     }
 
     String currentVersion() {
@@ -39,10 +35,6 @@ final class UpdateCheck {
             if (manual) notifyUser("正在检查版本…");
             return;
         }
-        long now = System.currentTimeMillis();
-        long last = preferences.getLong("lastAutomaticCheck", 0);
-        if (!manual && now >= last && now - last < AUTO_INTERVAL) return;
-        if (!manual) preferences.edit().putLong("lastAutomaticCheck", now).apply();
         checking = true;
         new Thread(() -> {
             String tag = null;
@@ -91,6 +83,7 @@ final class UpdateCheck {
         connection.setConnectTimeout(7000);
         connection.setReadTimeout(7000);
         connection.setInstanceFollowRedirects(false);
+        connection.setUseCaches(false);
         connection.setRequestMethod("HEAD");
         try {
             int status = connection.getResponseCode();

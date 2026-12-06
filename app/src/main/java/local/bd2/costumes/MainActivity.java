@@ -260,6 +260,7 @@ public final class MainActivity extends Activity {
         Button agree = actionButton("我已了解", () -> {
             noticeAccepted = true;
             notice.dismiss();
+            updates.check(false);
         });
         style(agree, true);
         decisions.addView(agree);
@@ -639,7 +640,6 @@ public final class MainActivity extends Activity {
             return;
         }
         running = true;
-        boolean firstRead = !deviceRead;
         status.setText(message);
         updateControls();
         new Thread(() -> {
@@ -662,7 +662,6 @@ public final class MainActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 status.setText(text == null ? "操作失败。请检查设备权限。" : text);
                 updateControls();
-                if (firstRead && deviceRead && noticeAccepted) updates.check(false);
             });
         }, "bd2-catalog").start();
     }
