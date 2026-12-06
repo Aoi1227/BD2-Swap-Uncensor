@@ -13,7 +13,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 final class UpdateCheck {
-    private static final String REPOSITORY = "Aoi1227/BD2-Android-Resource-Swap";
+    private static final String REPOSITORY = "Aoi1227/BD2-Swap-Uncensor";
     static final String PROJECT = "https://github.com/" + REPOSITORY;
     private static final String LATEST = PROJECT + "/releases/latest";
     private static final long AUTO_INTERVAL = 12L * 60 * 60 * 1000;

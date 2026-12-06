@@ -22,7 +22,7 @@
 
 应用启动确认后最多每 12 小时自动检查一次，也可在「项目与更新」中手动检查。GitHub 的最新发布链接会跳转到正式版本的标签页，应用读取目标地址中的数字版本号，有更新时提示打开发布页。
 
-[GitHub 最新发布](https://github.com/Aoi1227/BD2-Android-Resource-Swap/releases/latest)
+[GitHub 最新发布](https://github.com/Aoi1227/BD2-Swap-Uncensor/releases/latest)
 
 ## 适配和本地素材
 
@@ -32,4 +32,4 @@
 python tools/generate_catalog_patch.py /path/to/catalog.json app/src/main/assets/groups.json --report docs/coverage.json
 ```
 
-仓库包含索引级补丁和生成器。私有构建可以把现有的 `variants.json` 和它引用的 `variants/*.gz` 放到 `app/local-assets/`，供皮肤反和谐功能使用。差分应用前后都要匹配文件哈希。对局部文件的跳过和失败会显示在设备状态中。
+仓库源码包含索引级补丁和生成器。发布 APK 另外打包现有的皮肤反和谐差分。自行构建时，可把差分清单 `variants.json` 和它引用的 `variants/*.gz` 放到 `app/local-assets/`。差分应用前后都要匹配文件哈希。对局部文件的跳过和失败会显示在设备状态中。

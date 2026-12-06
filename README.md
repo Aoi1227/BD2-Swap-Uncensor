@@ -1,8 +1,8 @@
-# BD2 资源替换
+# BD2 Swap & Uncensor
 
-《棕色尘埃 2》安卓资源管理工具。通过 Shizuku 在手机上读取状态，按角色选择服装立绘、技能动画或大厅 CG，再分别应用或恢复。通过无线调试启动 Shizuku 时，可在支持的设备上免 Root 使用。
+《棕色尘埃 2》安卓资源管理工具。通过 Shizuku 在手机上读取状态，按角色选择服装立绘、技能动画或大厅 CG，再分别应用或恢复。通过无线调试启动 Shizuku 时，可在支持的设备上免 Root 使用。免费分享，请勿付费购买。作者 BD2 游戏 UID **12810495**。
 
-[下载 APK 与查看发布记录](https://github.com/Aoi1227/BD2-Android-Resource-Swap/releases)
+[下载 APK 与查看发布记录](https://github.com/Aoi1227/BD2-Swap-Uncensor/releases)
 
 ## 使用方法
 
@@ -43,7 +43,7 @@
 
 [项目原理](docs/architecture.md) · [逐角色索引覆盖](docs/coverage.json) · [配对与资源 ID](tools/costumes.json)
 
-GitHub 发布版包含三类索引替换。已有本地差分素材的用户可以在自己的构建中启用皮肤反和谐栏，具体目录见项目原理。请自行评估修改客户端可能导致账号受限或封禁的风险。
+GitHub 发布版包含三类索引替换和现有的皮肤反和谐差分。在「皮肤替换 → 皮肤反和谐」中可按角色名拼音查找条目。请自行评估修改客户端可能导致账号受限或封禁的风险。
 
 ## 构建
 

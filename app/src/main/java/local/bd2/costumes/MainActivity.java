@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
 
         updates = new UpdateCheck(this);
         LinearLayout masthead = row();
-        TextView heading = label("BD2 资源替换", 24);
+        TextView heading = label(getApplicationInfo().loadLabel(getPackageManager()).toString(), 21);
         heading.setTypeface(null, Typeface.BOLD);
         masthead.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         Button project = button("项目与更新", this::projectInfo);
@@ -109,6 +109,7 @@ public final class MainActivity extends Activity {
             try {
                 JSONArray list = new JSONArray(readAsset("variants.json"));
                 for (int i = 0; i < list.length(); i++) variants.add(new SkinVariant(list.getJSONObject(i)));
+                SkinVariant.sortByCharacter(variants);
             } catch (java.io.FileNotFoundException absent) {
                 // The source edition can be built with the catalog tools alone.
             }
@@ -686,7 +687,7 @@ public final class MainActivity extends Activity {
     }
 
     private void projectInfo() {
-        new AlertDialog.Builder(this).setTitle("BD2 资源替换 " + updates.currentVersion())
+        new AlertDialog.Builder(this).setTitle(getApplicationInfo().loadLabel(getPackageManager()) + " " + updates.currentVersion())
                 .setMessage(ShareWatermark.SHARING + "，请勿花钱购买。\n" + ShareWatermark.AUTHOR)
                 .setPositiveButton("检查更新", (dialog, which) -> updates.check(true))
                 .setNeutralButton("打开 GitHub", (dialog, which) -> {
