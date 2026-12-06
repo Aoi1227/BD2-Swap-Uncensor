@@ -1,6 +1,6 @@
 # BD2 Swap & Uncensor
 
-《棕色尘埃 2》安卓资源管理工具。通过 Shizuku 在手机上读取状态，按角色选择服装立绘、技能动画或大厅 CG，再分别应用或恢复。通过无线调试启动 Shizuku 时，可在支持的设备上免 Root 使用。免费分享，请勿付费购买。作者 BD2 游戏 UID **12810495**。
+《棕色尘埃 2》安卓资源管理工具。通过 Shizuku 在手机上读取状态，按角色选择服装立绘、技能动画或大厅 CG，再分别应用或恢复。通过无线调试启动 Shizuku 时，可在支持的设备上免 Root 使用。
 
 [下载 APK 与查看发布记录](https://github.com/Aoi1227/BD2-Swap-Uncensor/releases)
 
