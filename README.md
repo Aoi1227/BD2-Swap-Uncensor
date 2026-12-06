@@ -1,4 +1,4 @@
-# <img width="64" align="middle" src="app/src/main/res/drawable-nodpi/ic_launcher.png" alt=""> BD2 Swap & Uncensor
+# <img width="64" align="absmiddle" src="app/src/main/res/drawable-nodpi/ic_launcher.png" alt=""> BD2 Swap & Uncensor
 
 《棕色尘埃 2》安卓端美术资源工具。直接在手机上勾选想换的服装，立绘、技能动画和大厅 CG 都可以单独更换，也可以随时恢复。支持无线调试的设备可通过 Shizuku 免 Root 使用。
 
