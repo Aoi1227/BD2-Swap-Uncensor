@@ -20,9 +20,9 @@
 
 ## 更新版本
 
-应用启动确认后最多每 12 小时自动请求一次 GitHub 最新正式发布，也可在「项目与更新」中手动检查。比较数字版本号后提示，并在用户点击时打开该版本的发布页。版本检查仅访问 GitHub 发布信息。
+应用启动确认后最多每 12 小时自动检查一次，也可在「项目与更新」中手动检查。GitHub 的最新发布链接会跳转到正式版本的标签页，应用读取目标地址中的数字版本号，有更新时提示打开发布页。
 
-[GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
+[GitHub 最新发布](https://github.com/Aoi1227/BD2-Android-Resource-Swap/releases/latest)
 
 ## 适配和本地素材
 

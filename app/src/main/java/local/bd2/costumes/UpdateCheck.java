@@ -8,18 +8,14 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.widget.Toast;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import org.json.JSONObject;
 
 final class UpdateCheck {
     private static final String REPOSITORY = "Aoi1227/BD2-Android-Resource-Swap";
     static final String PROJECT = "https://github.com/" + REPOSITORY;
-    private static final String API = "https://api.github.com/repos/" + REPOSITORY + "/releases/latest";
+    private static final String LATEST = PROJECT + "/releases/latest";
     private static final long AUTO_INTERVAL = 12L * 60 * 60 * 1000;
     private final Activity activity;
     private final SharedPreferences preferences;
@@ -90,24 +86,27 @@ final class UpdateCheck {
     }
 
     private static String latestVersion() throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(API).openConnection();
+        URL endpoint = new URL(LATEST);
+        HttpURLConnection connection = (HttpURLConnection) endpoint.openConnection();
         connection.setConnectTimeout(7000);
         connection.setReadTimeout(7000);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("Accept", "application/vnd.github+json");
+        connection.setRequestMethod("HEAD");
         try {
             int status = connection.getResponseCode();
             if (status == 404) return null;
-            if (status != 200) throw new IOException("HTTP " + status);
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
-                StringBuilder body = new StringBuilder();
-                char[] chars = new char[4096];
-                for (int count; (count = reader.read(chars)) != -1;) {
-                    body.append(chars, 0, count);
-                    if (body.length() > 256 * 1024) throw new IOException("Unexpected response size");
-                }
-                return new JSONObject(body.toString()).getString("tag_name");
+            String location = connection.getHeaderField("Location");
+            if (status < 300 || status >= 400 || location == null) throw new IOException("HTTP " + status);
+            URL destination = new URL(endpoint, location);
+            if (!"https".equals(destination.getProtocol()) || !"github.com".equalsIgnoreCase(destination.getHost())) {
+                throw new IOException("Unexpected release host");
             }
+            String path = destination.getPath();
+            String releasePage = "/" + REPOSITORY + "/releases";
+            if (releasePage.equals(path) || (releasePage + "/").equals(path)) return null;
+            String tagPrefix = releasePage + "/tag/";
+            if (!path.startsWith(tagPrefix)) throw new IOException("Unexpected release path");
+            return path.substring(tagPrefix.length());
         } finally { connection.disconnect(); }
     }
 
