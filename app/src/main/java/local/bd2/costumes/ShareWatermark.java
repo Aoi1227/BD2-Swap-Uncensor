@@ -9,15 +9,17 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 
 final class ShareWatermark extends Drawable {
-    static final String SHARING = "免费分享";
-    static final String AUTHOR = "作者BD2游戏UID：12810495";
+    private final String sharing;
+    private final String author;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
     private int alpha = 255;
 
-    ShareWatermark(float density) {
+    ShareWatermark(float density, String sharing, String author) {
         this.density = density;
+        this.sharing = sharing;
+        this.author = author;
         paint.setColor(0xffb2ddd5);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
@@ -38,10 +40,10 @@ final class ShareWatermark extends Drawable {
                 canvas.rotate(-16, x, y);
                 paint.setAlpha(33 * alpha / 255);
                 paint.setTextSize(30 * density);
-                canvas.drawText(SHARING, x, y, paint);
+                canvas.drawText(sharing, x, y, paint);
                 paint.setAlpha(40 * alpha / 255);
                 paint.setTextSize(12 * density);
-                canvas.drawText(AUTHOR, x, y + 19 * density, paint);
+                canvas.drawText(author, x, y + 19 * density, paint);
                 canvas.restoreToCount(tile);
             }
         }

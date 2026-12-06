@@ -40,6 +40,4 @@ final class SkinVariant {
         });
     }
 
-    String display() { return label + (label.startsWith("斐杰·圣诞") ? "  · 游戏内暂未出" : "")
-            + (!pristine ? "  · 需此前底包" : ""); }
 }

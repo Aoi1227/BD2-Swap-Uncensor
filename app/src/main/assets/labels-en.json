@@ -1,0 +1,32 @@
+{
+  "groups": {
+    "003694": ["Olivier", "Retired Legend", "Magical Winter"],
+    "001092": ["Sylvia", "The Sword Queen", "Crimson Lotus"],
+    "065193": ["Yuri", "Comeback Idol", "Forever Mascot"],
+    "000296": ["Justia", "Pool Party", "Hot Summer Dream"],
+    "001197": ["Teresse", "Beachside Angel", "Milky Bikini"],
+    "061492": ["Zenith", "Robin Hood", "Stranger Bunny"],
+    "003892": ["Liberta", "Onsen Manager", "Hedonist"],
+    "000396": ["Scheherazade", "Pool Party", "Deliberate Ace"],
+    "067592": ["Luvencia", "Deal Snatcher", "Override Santa"],
+    "061092": ["Helena", "B-Rank Idol", "Rising Star"],
+    "067491": ["Michaela", "Beachside Justice", "True Liberation"],
+    "004091": ["Darian", "Prophetic Dream", "Herald of Enlightenment"],
+    "003392": ["Nebris", "Laid-back Lifeguard", "Lucky Bikini"],
+    "061392": ["Dalvi", "Bright Moon", "Butterfly Dream"],
+    "003793": ["Blade", "Young Lady", "Tender Dream"],
+    "021291": ["Tenka Izumo", "Ame-no-Mitori", "Special Date"],
+    "021391": ["Ren Yamashiro", "Lord of the Cosmos", "Role Reversal"],
+    "004192": ["Tyr", "Innocent Bunny", "Clumsy Wuff"],
+    "001297": ["Liatris", "Maid Name R", "Sweet Temptation"]
+  },
+  "variants": {
+    "神圣悠丝缇亚·纯白圣诞": "Sacred Justia · Pure Santa",
+    "马莫尼勒·奇迹圣诞": "Mamonir · Miracle Santa",
+    "卢班希亚·逾矩圣诞": "Luvencia · Override Santa",
+    "尤里·永远的吉祥物": "Yuri · Forever Mascot",
+    "杰尼斯·神秘面纱兔女郎": "Zenith · Stranger Bunny",
+    "奥利维耶·魔法冬日": "Olivier · Magical Winter",
+    "斐杰·圣诞": "Valze · Santa"
+  }
+}

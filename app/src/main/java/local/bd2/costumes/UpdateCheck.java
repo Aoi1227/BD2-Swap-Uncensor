@@ -16,10 +16,12 @@ final class UpdateCheck {
     static final String PROJECT = "https://github.com/" + REPOSITORY;
     private static final String LATEST = PROJECT + "/releases/latest";
     private final Activity activity;
+    private final UiLanguage language;
     private boolean checking;
 
-    UpdateCheck(Activity activity) {
+    UpdateCheck(Activity activity, UiLanguage language) {
         this.activity = activity;
+        this.language = language;
     }
 
     String currentVersion() {
@@ -32,7 +34,7 @@ final class UpdateCheck {
 
     void check(boolean manual) {
         if (checking) {
-            if (manual) notifyUser("正在检查版本…");
+            if (manual) notifyUser(language.text("正在检查版本…", "Checking for updates\u2026"));
             return;
         }
         checking = true;
@@ -41,14 +43,14 @@ final class UpdateCheck {
             String message = null;
             try {
                 tag = latestVersion();
-                if (tag == null) message = "GitHub 还没有可读取的正式发布。";
+                if (tag == null) message = language.text("GitHub 还没有可读取的正式发布。", "There is no stable GitHub release yet.");
                 else if (compare(tag, currentVersion()) <= 0) {
                     tag = null;
-                    message = "当前已是最新版本。";
+                    message = language.text("当前已是最新版本。", "You are on the latest version.");
                 }
             } catch (Exception failure) {
                 tag = null;
-                message = "检查更新失败，请稍后重试或打开 GitHub。";
+                message = language.text("检查更新失败，请稍后重试或打开 GitHub。", "Could not check for updates. Try again later or open GitHub.");
             }
             String release = tag;
             String result = message;
@@ -59,14 +61,14 @@ final class UpdateCheck {
                     if (manual) notifyUser(result);
                     return;
                 }
-                new AlertDialog.Builder(activity).setTitle("发现新版本 " + release)
-                        .setMessage("当前版本 " + currentVersion() + "。可在 GitHub 查看发布说明。")
-                        .setNegativeButton("稍后", null)
-                        .setPositiveButton("查看发布", (dialog, which) -> {
+                new AlertDialog.Builder(activity).setTitle(language.text("发现新版本 ", "New version: ") + release)
+                        .setMessage(language.text("当前版本 ", "Installed version: ") + currentVersion() + language.text("。可在 GitHub 查看发布说明。", ". View the release notes on GitHub."))
+                        .setNegativeButton(language.text("稍后", "Later"), null)
+                        .setPositiveButton(language.text("查看发布", "View Release"), (dialog, which) -> {
                             Uri page = Uri.parse(PROJECT).buildUpon().appendPath("releases").appendPath("tag")
                                     .appendPath(release).build();
                             try { activity.startActivity(new Intent(Intent.ACTION_VIEW, page)); }
-                            catch (ActivityNotFoundException missing) { notifyUser("没有可打开链接的浏览器。"); }
+                            catch (ActivityNotFoundException missing) { notifyUser(language.text("没有可打开链接的浏览器。", "No browser is available to open the link.")); }
                         })
                         .show();
             });

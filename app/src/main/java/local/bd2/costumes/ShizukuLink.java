@@ -16,6 +16,7 @@ final class ShizukuLink {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Shizuku.UserServiceArgs serviceArgs;
     private final DiagnosticLog diagnostics;
+    private final UiLanguage language;
     private volatile ICatalogService service;
     private volatile CountDownLatch ready;
     private volatile RuntimeException failure;
@@ -41,8 +42,9 @@ final class ShizukuLink {
         }
     };
 
-    ShizukuLink(Context context, DiagnosticLog diagnostics) {
+    ShizukuLink(Context context, DiagnosticLog diagnostics, UiLanguage language) {
         this.diagnostics = diagnostics;
+        this.language = language;
         serviceArgs = new Shizuku.UserServiceArgs(new ComponentName(context, CatalogService.class))
                 .processNameSuffix("catalog").version(3).daemon(false);
     }
@@ -50,16 +52,16 @@ final class ShizukuLink {
     String authorizationMessage() {
         boolean running = Shizuku.pingBinder();
         diagnostics.event("Shizuku 主服务 Binder " + (running ? "在线" : "离线"));
-        if (!running) return "请先在 Shizuku 中通过无线调试启动服务，再回到这里。";
+        if (!running) return language.text("请先在 Shizuku 中通过无线调试启动服务，再回到这里。", "Start Shizuku using wireless debugging, then return here.");
         logServerVersion();
-        if (Shizuku.isPreV11()) return "Shizuku 版本过旧，请使用当前版本。";
+        if (Shizuku.isPreV11()) return language.text("Shizuku 版本过旧，请使用当前版本。", "This Shizuku version is too old. Install a supported version.");
         boolean authorized = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
         diagnostics.event("Shizuku 授权 " + (authorized ? "已通过" : "未通过"));
         if (authorized) return null;
-        if (Shizuku.shouldShowRequestPermissionRationale()) return "请在 Shizuku 的应用管理中授权本应用，然后重试。";
+        if (Shizuku.shouldShowRequestPermissionRationale()) return language.text("请在 Shizuku 的应用管理中授权本应用，然后重试。", "Authorize this app in Shizuku, then try again.");
         diagnostics.event("发起 Shizuku 授权请求");
         Shizuku.requestPermission(41);
-        return "请确认 Shizuku 授权，然后再点一次要执行的按钮。";
+        return language.text("请确认 Shizuku 授权，然后再点一次要执行的按钮。", "Grant the Shizuku permission, then tap the action again.");
     }
 
     private void logServerVersion() {

@@ -31,8 +31,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final int INK = 0xfff0f5ef;
@@ -41,7 +44,6 @@ public final class MainActivity extends Activity {
     private static final int SURFACE = 0xff172721;
     private static final int BACKGROUND = 0xff101b17;
     private static final String[] SECTIONS = {"skin", "skill", "lobby"};
-    private static final String[] TAB_NAMES = {"皮肤替换", "技能动画替换", "大厅 CG 替换"};
     private final List<CheckBox> checks = new ArrayList<>();
     private final List<LinearLayout> cards = new ArrayList<>();
     private final List<TextView> badges = new ArrayList<>();
@@ -59,6 +61,7 @@ public final class MainActivity extends Activity {
     private ScrollView scroll;
     private Button restore, restoreAll, readStatus, applyButton, cancelButton, swapMode, variantMode;
     private Button errorLog;
+    private Button languageButton;
     private int category = -1;
     private boolean variantTab;
     private boolean running;
@@ -67,6 +70,8 @@ public final class MainActivity extends Activity {
     private boolean legacyLoaded;
     private UpdateCheck updates;
     private DiagnosticLog diagnostics;
+    private UiLanguage language;
+    private JSONObject englishGroups, englishVariants;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -78,52 +83,68 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(BACKGROUND);
         setContentView(page);
 
-        updates = new UpdateCheck(this);
+        language = new UiLanguage(this);
+        updates = new UpdateCheck(this, language);
         diagnostics = new DiagnosticLog(getFilesDir(), diagnosticEnvironment());
         readAttempted = state != null && state.getBoolean("readAttempted");
         LinearLayout masthead = row();
         TextView heading = label(getApplicationInfo().loadLabel(getPackageManager()).toString(), 21);
         heading.setTypeface(null, Typeface.BOLD);
         masthead.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        Button project = button("项目与更新", this::projectInfo);
+        Button project = headerButton(t("更新", "Update"), this::projectInfo);
+        controls.add(project);
         project.setEnabled(false);
         masthead.addView(project, new LinearLayout.LayoutParams(-2, -2));
+        languageButton = headerButton(t("EN", "中文"), () -> {
+            language.toggle();
+            recreate();
+        });
+        languageButton.setContentDescription(t("切换为英文", "Switch to Chinese"));
+        LinearLayout.LayoutParams languageSpace = new LinearLayout.LayoutParams(-2, -2);
+        languageSpace.setMarginStart(dp(6));
+        masthead.addView(languageButton, languageSpace);
         page.addView(masthead);
-        TextView author = label(ShareWatermark.SHARING + " · " + ShareWatermark.AUTHOR, 13);
+        TextView author = label(sharing() + " · " + authorLine(), 13);
         author.setTextColor(ACCENT);
         author.setPadding(0, 0, 0, dp(10));
         page.addView(author);
         LinearLayout device = vertical();
         device.setPadding(dp(12), dp(6), dp(12), dp(8));
         device.setBackground(shape(SURFACE, 14));
-        readStatus = button("读取手机状态", this::readDevice);
+        readStatus = button(t("读取手机状态", "Read Phone Status"), this::readDevice);
         style(readStatus, true);
         device.addView(readStatus, new LinearLayout.LayoutParams(-1, -2));
-        status = label("请先启动 Shizuku，再读取手机状态。", 13);
+        status = label(t("请先启动 Shizuku，再读取手机状态。", "Start Shizuku, then read your phone status."), 13);
         status.setTextColor(MUTED);
         status.setPadding(0, dp(6), 0, 0);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         device.addView(status);
-        errorLog = actionButton("报错日志", this::showErrorLog);
+        errorLog = actionButton(t("报错日志", "Error Log"), this::showErrorLog);
         device.addView(errorLog, new LinearLayout.LayoutParams(-1, -2));
         updateLogButton();
         page.addView(device);
         readStatus.setEnabled(false);
         try {
+            if (language.english) {
+                JSONObject english = new JSONObject(readAsset("labels-en.json"));
+                englishGroups = english.getJSONObject("groups");
+                englishVariants = english.getJSONObject("variants");
+            }
             patch = new CatalogPatch(readAsset("groups.json"));
             migration = new CatalogMigration(patch, new CatalogPatch(readAsset("groups-2.0.2.json")),
                     new CatalogPatch(readAsset("legacy-groups.json")));
             try {
                 JSONArray list = new JSONArray(readAsset("variants.json"));
                 for (int i = 0; i < list.length(); i++) variants.add(new SkinVariant(list.getJSONObject(i)));
-                SkinVariant.sortByCharacter(variants);
+                if (language.english) variants.sort(Comparator.comparing(this::variantName, String.CASE_INSENSITIVE_ORDER));
+                else SkinVariant.sortByCharacter(variants);
             } catch (java.io.FileNotFoundException absent) {
                 // The source edition can be built with the catalog tools alone.
             }
-            link = new ShizukuLink(this, diagnostics);
+            link = new ShizukuLink(this, diagnostics, language);
             phone = new PhoneCatalog(getFilesDir(), link, diagnostics);
         } catch (Exception failure) {
-            status.setText("读取补丁失败：" + failure.getMessage());
+            status.setText(t("读取补丁失败：", "Could not load patches: ") + language.error(failure.getMessage()));
             diagnostics.start("初始化 App");
             diagnostics.failure("无法初始化资源规则", failure);
             diagnostics.finish();
@@ -134,17 +155,18 @@ public final class MainActivity extends Activity {
 
         LinearLayout modes = row();
         modes.setPadding(0, dp(8), 0, dp(4));
-        swapMode = button("皮肤替换", () -> showTab(category < 0 ? 0 : category, false));
-        variantMode = button("皮肤反和谐", this::openVariants);
+        swapMode = button(t("皮肤替换", "Costume Swap"), () -> showTab(category < 0 ? 0 : category, false));
+        variantMode = button(t("皮肤反和谐", "Uncensor"), this::openVariants);
         modes.addView(swapMode);
         modes.addView(variantMode);
         page.addView(modes);
 
         subTabs = row();
         subTabs.setPadding(0, 0, 0, dp(4));
+        String[] tabNames = {t("皮肤替换", "Costume Swap"), t("技能动画替换", "Skill Animations"), t("大厅 CG 替换", "Lobby CG")};
         for (int i = 0; i < SECTIONS.length; i++) {
             int tab = i;
-            Button item = button(TAB_NAMES[i], () -> showTab(tab, false));
+            Button item = button(tabNames[i], () -> showTab(tab, false));
             tabs.add(item);
             subTabs.addView(item);
         }
@@ -154,8 +176,8 @@ public final class MainActivity extends Activity {
         selectionCount = label("", 13);
         selectionCount.setTextColor(MUTED);
         selectionBar.addView(selectionCount, new LinearLayout.LayoutParams(0, -2, 1));
-        selectionBar.addView(button("全选", () -> select(true)), new LinearLayout.LayoutParams(-2, -2));
-        selectionBar.addView(button("清空选择", () -> select(false)), new LinearLayout.LayoutParams(-2, -2));
+        selectionBar.addView(button(t("全选", "Select All"), () -> select(true)), new LinearLayout.LayoutParams(-2, -2));
+        selectionBar.addView(button(t("清空选择", "Clear"), () -> select(false)), new LinearLayout.LayoutParams(-2, -2));
         page.addView(selectionBar);
 
         scroll = new ScrollView(this);
@@ -164,13 +186,17 @@ public final class MainActivity extends Activity {
         checklist = vertical();
         for (CatalogPatch.Group group : patch.groups) {
             boolean lobby = "lobby".equals(group.category);
-            String pairingText = lobby ? group.costume : group.base + "  ↔  " + group.costume;
+            JSONArray names = englishGroups == null ? null : englishGroups.optJSONArray(group.id);
+            String character = names == null ? group.character : names.optString(0, group.character);
+            String original = names == null ? group.base : names.optString(1, group.base);
+            String costume = names == null ? group.costume : names.optString(2, group.costume);
+            String pairingText = lobby ? costume : original + "  ↔  " + costume;
             LinearLayout card = vertical();
             card.setPadding(dp(8), 0, dp(8), dp(8));
             card.setBackground(shape(0xe5192b24, 12));
             LinearLayout main = row();
-            CheckBox item = checkbox(group.character);
-            item.setContentDescription(group.character + "，" + pairingText);
+            CheckBox item = checkbox(character);
+            item.setContentDescription(character + ", " + pairingText);
             item.setTypeface(null, Typeface.BOLD);
             checks.add(item);
             main.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
@@ -201,7 +227,7 @@ public final class MainActivity extends Activity {
         }
         variantList = vertical();
         for (SkinVariant variant : variants) {
-            CheckBox box = checkbox(variant.display());
+            CheckBox box = checkbox(variantLabel(variant));
             variantChecks.add(box);
             variantList.addView(box);
         }
@@ -209,39 +235,87 @@ public final class MainActivity extends Activity {
         lists.addView(variantList);
         scroll.addView(lists);
         FrameLayout listArea = new FrameLayout(this);
-        listArea.setBackground(new ShareWatermark(getResources().getDisplayMetrics().density));
+        listArea.setBackground(new ShareWatermark(getResources().getDisplayMetrics().density, sharing(), authorLine()));
         listArea.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         page.addView(listArea, new LinearLayout.LayoutParams(-1, 0, 1));
 
         actions = row();
-        applyButton = button("应用所选", () -> change(true));
-        cancelButton = button("取消所选对调", () -> change(false));
+        applyButton = button(t("应用所选", "Apply Selected"), () -> change(true));
+        cancelButton = button(t("取消所选对调", "Undo Selected Swaps"), () -> change(false));
         actions.addView(applyButton);
         actions.addView(cancelButton);
         page.addView(actions);
         LinearLayout recovery = row();
-        restore = button("撤销上次索引写入", () -> work("正在检查备份并恢复…", this::restore));
+        restore = button(t("撤销上次索引写入", "Undo Last Catalog Write"), () -> work(t("正在检查备份并恢复…", "Checking the backup and restoring\u2026"), this::restore));
         recovery.addView(restore);
-        restoreAll = button("一键恢复游戏资源", () -> work("正在恢复本工具管理的游戏资源…", this::restoreAll));
+        restoreAll = button(t("一键恢复游戏资源", "Restore Game Resources"), () -> work(t("正在恢复本工具管理的游戏资源…", "Restoring game resources managed by this app\u2026"), this::restoreAll));
         recovery.addView(restoreAll);
         page.addView(recovery);
-        showTab(-1, false);
         noticeAccepted = state != null && state.getBoolean("noticeAccepted");
+        restoreInterface(state);
         if (!noticeAccepted) showStartupNotice();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putBoolean("noticeAccepted", noticeAccepted);
         state.putBoolean("readAttempted", readAttempted);
+        state.putBoolean("deviceRead", deviceRead);
+        state.putBoolean("catalogRead", catalogRead);
+        state.putBoolean("variantsRead", variantsRead);
+        state.putBoolean("legacyLoaded", legacyLoaded);
+        state.putInt("category", category);
+        state.putBoolean("variantTab", variantTab);
+        int[] rows = new int[checks.size()];
+        ArrayList<String> selectedVariants = new ArrayList<>();
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = (checks.get(i).isChecked() ? 1 : 0) | (badges.get(i).length() > 0 ? 2 : 0);
+            int[] clips = new int[cgSelectors.get(i).size()];
+            for (int j = 0; j < clips.length; j++) clips[j] = cgSelectors.get(i).get(j).getSelectedItemPosition();
+            if (clips.length > 0) state.putIntArray("clips" + i, clips);
+        }
+        for (int i = 0; i < variants.size() && i < variantChecks.size(); i++) {
+            if (variantChecks.get(i).isChecked()) selectedVariants.add(variants.get(i).path);
+        }
+        state.putIntArray("catalogRows", rows);
+        state.putStringArrayList("selectedVariants", selectedVariants);
         super.onSaveInstanceState(state);
+    }
+
+    private void restoreInterface(Bundle state) {
+        if (state == null) {
+            showTab(-1, false);
+            return;
+        }
+        deviceRead = state.getBoolean("deviceRead");
+        catalogRead = state.getBoolean("catalogRead");
+        variantsRead = state.getBoolean("variantsRead");
+        legacyLoaded = state.getBoolean("legacyLoaded");
+        int[] rows = state.getIntArray("catalogRows");
+        if (rows != null && rows.length == checks.size()) {
+            for (int i = 0; i < rows.length; i++) {
+                checks.get(i).setChecked((rows[i] & 1) != 0);
+                if ((rows[i] & 2) != 0) badges.get(i).setText(swapBadge(legacyLoaded));
+                int[] clips = state.getIntArray("clips" + i);
+                if (clips != null && clips.length == cgSelectors.get(i).size()) {
+                    for (int j = 0; j < clips.length; j++) cgSelectors.get(i).get(j).setSelection(clips[j]);
+                }
+            }
+        }
+        List<String> selectedVariants = state.getStringArrayList("selectedVariants");
+        if (selectedVariants != null) {
+            for (int i = 0; i < variants.size(); i++) {
+                variantChecks.get(i).setChecked(selectedVariants.contains(variants.get(i).path));
+            }
+        }
+        showTab(state.getInt("category", -1), state.getBoolean("variantTab"));
     }
 
     private void showStartupNotice() {
         LinearLayout body = vertical();
         body.setPadding(dp(20), dp(6), dp(20), dp(10));
-        TextView warning = label("修改游戏客户端资源可能违反游戏服务条款，游戏方可能限制登录或封停账号。请自行决定是否使用。\n\n"
-                + "目前仅支持从 Google Play 下载的《棕色尘埃 2》游戏客户端。其他第三方应用商店或加速器下载的版本尚未验证。\n\n"
-                + "本工具免费分享，请勿花钱购买。\n" + ShareWatermark.AUTHOR, 15);
+        TextView warning = label(t("修改游戏客户端资源可能违反游戏服务条款，游戏方可能限制登录或封停账号。请自行决定是否使用。\n\n", "Modifying game resources may violate the game's terms of service. The publisher may restrict or ban your account. Use at your discretion.\n\n")
+                + t("目前仅支持从 Google Play 下载的《棕色尘埃 2》游戏客户端。其他第三方应用商店或加速器下载的版本尚未验证。\n\n", "Only the Google Play build of Brown Dust 2 is supported. Builds from other app stores or game boosters have not been tested.\n\n")
+                + t("本工具免费分享，请勿花钱购买。\n", "This tool is free. Please do not pay for it.\n") + authorLine(), 15);
         body.addView(warning);
         TextView url = label(UpdateCheck.PROJECT, 13);
         url.setTextColor(ACCENT);
@@ -251,13 +325,13 @@ public final class MainActivity extends Activity {
         ScrollView content = new ScrollView(this);
         content.addView(body);
         AlertDialog notice = new AlertDialog.Builder(this)
-                .setTitle("封号风险与免费分享")
+                .setTitle(t("封号风险与免费分享", "Account Risk and Free Distribution"))
                 .setView(content)
                 .setCancelable(false)
                 .create();
         LinearLayout decisions = row();
-        decisions.addView(actionButton("跳转 GitHub", this::openProject));
-        Button agree = actionButton("我已了解", () -> {
+        decisions.addView(actionButton(t("跳转 GitHub", "Open GitHub"), this::openProject));
+        Button agree = actionButton(t("我已了解", "I Understand"), () -> {
             noticeAccepted = true;
             notice.dismiss();
             updates.check(false);
@@ -265,7 +339,7 @@ public final class MainActivity extends Activity {
         style(agree, true);
         decisions.addView(agree);
         body.addView(decisions);
-        Button decline = actionButton("我不了解", () -> {
+        Button decline = actionButton(t("我不了解", "Exit"), () -> {
             notice.dismiss();
             finishAndRemoveTask();
         });
@@ -290,15 +364,16 @@ public final class MainActivity extends Activity {
     private Spinner addCgSelector(LinearLayout card, CatalogPatch.CgInlet inlet) {
         LinearLayout field = row();
         field.setPadding(dp(32), 0, dp(4), 0);
-        field.addView(label(inlet.label, 13), new LinearLayout.LayoutParams(0, -2, 1));
+        String name = language.english ? inlet.label.replace("大厅入口", "Lobby slot") : inlet.label;
+        field.addView(label(name, 13), new LinearLayout.LayoutParams(0, -2, 1));
         Spinner selector = new Spinner(this, Spinner.MODE_DROPDOWN);
         String[] stages = new String[inlet.options];
-        for (int i = 0; i < stages.length; i++) stages[i] = "第 " + inlet.stages[i] + " 段";
+        for (int i = 0; i < stages.length; i++) stages[i] = fmt("第 %d 段", "Clip %d", inlet.stages[i]);
         ArrayAdapter<String> choices = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, stages);
         choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         selector.setAdapter(choices);
         selector.setSelection(inlet.defaultChoice);
-        selector.setContentDescription(inlet.label);
+        selector.setContentDescription(name);
         selector.setMinimumHeight(dp(48));
         controls.add(selector);
         field.addView(selector, new LinearLayout.LayoutParams(-2, -2));
@@ -324,13 +399,13 @@ public final class MainActivity extends Activity {
         selectionBar.setVisibility(swapping || settings ? View.VISIBLE : View.GONE);
         actions.setVisibility(swapping || settings ? View.VISIBLE : View.GONE);
         restore.setVisibility(swapping ? View.VISIBLE : View.GONE);
-        applyButton.setText(settings ? "安装所选差分" : "应用所选");
+        applyButton.setText(settings ? t("安装所选差分", "Install Selected Patches") : t("应用所选", "Apply Selected"));
         style(applyButton, true);
-        cancelButton.setText(settings ? "恢复所选资源" : "恢复所选");
+        cancelButton.setText(settings ? t("恢复所选资源", "Restore Selected Resources") : t("恢复所选", "Restore Selected"));
         if (deviceRead) {
             boolean read = settings ? variantsRead : catalogRead;
-            status.setText(read ? (legacyLoaded && !settings ? "已读取旧版对调，写入时可迁移。" : "已读取设备。写入前请关闭游戏。")
-                    : "本类资源未校验通过，请读取手机状态。");
+            status.setText(read ? (legacyLoaded && !settings ? t("已读取旧版对调，写入时可迁移。", "Legacy swaps detected. You can migrate them when you apply changes.") : t("已读取设备。写入前请关闭游戏。", "Phone status read. Close the game before applying changes."))
+                    : t("本类资源未校验通过，请读取手机状态。", "These resources are not verified. Read your phone status."));
         }
         for (int i = 0; i < cards.size(); i++) {
             cards.get(i).setVisibility(swapping && inCategory(i) ? View.VISIBLE : View.GONE);
@@ -347,7 +422,7 @@ public final class MainActivity extends Activity {
     private void readDevice() {
         readAttempted = true;
         Operation read = variantTab ? this::showVariants : this::showState;
-        work("正在检查游戏文件…", () -> {
+        work(t("正在检查游戏文件…", "Checking game files\u2026"), () -> {
             try { return read.run(); }
             finally { deviceRead = true; }
         });
@@ -360,7 +435,7 @@ public final class MainActivity extends Activity {
             if (!variantTab && inCategory(i) && checks.get(i).isChecked()) total++;
         }
         if (variantTab) for (CheckBox box : variantChecks) if (box.isChecked()) total++;
-        selectionCount.setText("已选 " + total + " 项");
+        selectionCount.setText(fmt("已选 %d 项", "Selected: %d", total));
         boolean ready = deviceRead && !running && total > 0 && (variantTab ? variantsRead : catalogRead);
         applyButton.setEnabled(ready);
         cancelButton.setEnabled(ready);
@@ -374,6 +449,7 @@ public final class MainActivity extends Activity {
         boolean enabled = deviceRead && !running;
         for (View view : controls) view.setEnabled(enabled);
         readStatus.setEnabled(!running);
+        languageButton.setEnabled(!running);
         variantMode.setEnabled(enabled && !variants.isEmpty());
         countSelection();
         restore.setEnabled(enabled && catalogRead);
@@ -400,10 +476,10 @@ public final class MainActivity extends Activity {
     private void change(boolean swap) {
         if (variantTab) { changeVariants(swap); return; }
         if (legacyLoaded) {
-            new AlertDialog.Builder(this).setTitle("迁移旧版对调")
-                    .setMessage("新版大厅 CG 会将替换皮肤的动画装到原皮入口。迁移会恢复旧版的反向替换，并同时应用本次选择。")
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("迁移并继续", (dialog, which) -> changeCatalog(swap, true)).show();
+            new AlertDialog.Builder(this).setTitle(t("迁移旧版对调", "Migrate Legacy Swaps"))
+                    .setMessage(t("新版大厅 CG 会将替换皮肤的动画装到原皮入口。迁移会恢复旧版的反向替换，并同时应用本次选择。", "Lobby CG now uses the selected costume's animation in the original costume slot. Migration reverses the old reverse mappings and applies your current selection."))
+                    .setNegativeButton(t("取消", "Cancel"), null)
+                    .setPositiveButton(t("迁移并继续", "Migrate and Continue"), (dialog, which) -> changeCatalog(swap, true)).show();
             return;
         }
         changeCatalog(swap, false);
@@ -416,21 +492,21 @@ public final class MainActivity extends Activity {
             selected[i] = inCategory(i) && checks.get(i).isChecked();
             if (selected[i]) count++;
         }
-        if (count == 0) { status.setText("请先勾选至少一组服装。"); return; }
+        if (count == 0) { status.setText(t("请先勾选至少一组服装。", "Select at least one costume pair.")); return; }
         int[][] wanted = new int[checks.size()][];
         for (int i = 0; i < wanted.length; i++) {
             List<Spinner> selectors = cgSelectors.get(i);
             wanted[i] = new int[selectors.size()];
             for (int j = 0; j < selectors.size(); j++) wanted[i][j] = selectors.get(j).getSelectedItemPosition();
         }
-        work("正在读取索引…", () -> {
+        work(t("正在读取索引…", "Reading the resource catalog\u2026"), () -> {
             phone.read();
             byte[] catalog = Files.readAllBytes(phone.current.toPath());
             String from = CatalogPatch.hash(catalog);
             CatalogMigration.State state = migration.inspect(catalog);
             boolean migrated = state.rules != patch;
             if (migrated && !allowMigration) {
-                throw new java.io.IOException("检测到旧版对调，请重新读取手机状态后确认迁移。");
+                throw new java.io.IOException(t("检测到旧版对调，请重新读取手机状态后确认迁移。", "Legacy swaps detected. Read your phone status again to confirm migration."));
             }
             boolean[] installed = migration.convert(catalog, state);
             int changed = 0;
@@ -441,13 +517,15 @@ public final class MainActivity extends Activity {
                 patch.setGroup(catalog, i, swap, wanted[i]);
                 changed++;
             }
-            if (changed == 0 && !migrated) { updateLabels(installed, catalog, false); return "所选资源已经是目标状态。"; }
+            if (changed == 0 && !migrated) { updateLabels(installed, catalog, false); return t("所选资源已经是目标状态。", "The selected resources are already in the requested state."); }
             boolean[] result = patch.inspect(catalog);
             Files.write(phone.next.toPath(), catalog);
             phone.apply(from, CatalogPatch.hash(catalog));
             legacyLoaded = false;
             updateLabels(result, catalog, migrated);
-            return (migrated ? "旧版对调已迁移。" : "") + (swap ? "已替换 " : "已恢复 ") + changed + " 项，校验通过。";
+            return (migrated ? t("旧版对调已迁移。", "Legacy swaps migrated. ") : "")
+                    + (swap ? fmt("已替换 %d 项，校验通过。", "Swapped and verified %d item(s).", changed)
+                    : fmt("已恢复 %d 项，校验通过。", "Restored and verified %d item(s).", changed));
         });
     }
 
@@ -459,33 +537,36 @@ public final class MainActivity extends Activity {
                 phone.read(row.path);
                 readable++;
                 String current = PhoneCatalog.hash(phone.current);
-                if (current.equals(row.after)) { installed++; variantStatus(i, "已安装"); }
-                else if (row.previous.containsKey(current)) variantStatus(i, "已装旧差分，可升级");
-                else if (current.equals(row.before)) variantStatus(i, "可安装");
-                else if (isOfficial(row)) variantStatus(i, "官方原版，差分待适配");
+                if (current.equals(row.after)) { installed++; variantStatus(i, t("已安装", "Installed")); }
+                else if (row.previous.containsKey(current)) variantStatus(i, t("已装旧差分，可升级", "Legacy patch installed. Update available."));
+                else if (current.equals(row.before)) variantStatus(i, t("可安装", "Ready to install"));
+                else if (isOfficial(row)) variantStatus(i, t("官方原版，差分待适配", "Original resource. A compatible patch is needed."));
                 else {
                     unknown++;
-                    variantStatus(i, "版本不符");
+                    variantStatus(i, t("版本不符", "Version mismatch"));
                     diagnostics.failure("资源底包不匹配 · " + row.label, null);
                 }
             } catch (Exception error) {
                 unknown++;
                 diagnostics.failure("资源读取失败 · " + row.label, error);
-                variantStatus(i, "读取失败");
+                variantStatus(i, t("读取失败", "Read failed"));
             }
         }
         variantsRead = readable != 0;
-        return "已安装 " + installed + " / " + variants.size() + " 项。"
-                + (unknown == 0 ? "" : " 有 " + unknown + " 项资源不可用或版本不符。");
+        return fmt("已安装 %d / %d 项。", "Installed: %d of %d.", installed, variants.size())
+                + (unknown == 0 ? "" : fmt(" 有 %d 项资源不可用或版本不符。",
+                " %d item(s) are unavailable or have a version mismatch.", unknown));
     }
 
     private void changeVariants(boolean install) {
         List<Integer> selected = new ArrayList<>();
         for (int i = 0; i < variantChecks.size(); i++) if (variantChecks.get(i).isChecked()) selected.add(i);
-        if (selected.isEmpty()) { status.setText("请先勾选至少一个资源项。"); return; }
-        work(install ? "正在核验并安装所选差分…" : "正在核验并恢复所选资源…", () -> {
+        if (selected.isEmpty()) { status.setText(t("请先勾选至少一个资源项。", "Select at least one resource.")); return; }
+        work(install ? t("正在核验并安装所选差分…", "Verifying and installing selected patches\u2026") : t("正在核验并恢复所选资源…", "Verifying and restoring selected resources\u2026"), () -> {
             VariantResult result = processVariants(selected, install, false);
-            return "成功 " + result.changed + " 项，已有 " + result.already + " 项处于目标状态，跳过或失败 " + result.problems.size() + " 项。";
+            return fmt("成功 %d 项，已有 %d 项处于目标状态，跳过或失败 %d 项。",
+                    "Changed: %d. Already in the requested state: %d. Skipped or failed: %d.",
+                    result.changed, result.already, result.problems.size());
         });
     }
 
@@ -503,13 +584,13 @@ public final class MainActivity extends Activity {
                 if (!row.pristine && officialOnly) {
                     if (!isOfficial(row)) throw new IllegalStateException("缺少官方底包，已跳过");
                     result.already++;
-                    variantStatus(index, "已是官方原版");
+                    variantStatus(index, t("已是官方原版", "Already original"));
                     continue;
                 }
                 String from = PhoneCatalog.hash(phone.current);
                 String expected = install ? row.before : row.after;
                 String target = install ? row.after : row.before;
-                String mark = install ? "已安装" : "已恢复";
+                String mark = install ? t("已安装", "Installed") : t("已恢复", "Restored");
                 if (from.equals(target)) { result.already++; variantStatus(index, mark); continue; }
                 String previous = row.previous.get(from);
                 if (previous != null && install) {
@@ -531,9 +612,9 @@ public final class MainActivity extends Activity {
                 variantStatus(index, mark);
             } catch (Exception failure) {
                 diagnostics.failure("资源处理失败 · " + row.label, failure);
-                String detail = failure.getMessage();
-                variantStatus(index, detail == null ? "操作失败" : detail);
-                result.problems.add(row.label);
+                String detail = language.error(failure.getMessage());
+                variantStatus(index, detail == null ? t("操作失败", "Operation failed") : detail);
+                result.problems.add(variantName(row));
             } finally {
                 phone.current.delete();
                 phone.next.delete();
@@ -568,26 +649,27 @@ public final class MainActivity extends Activity {
             catalogRead = true;
             legacyLoaded = false;
             updateLabels(result, catalog, true);
-            catalogResult = "已恢复 " + restored + " 项索引替换";
+            catalogResult = fmt("已恢复 %d 项索引替换", "Restored %d catalog change(s)", restored);
         } catch (Exception failure) {
             diagnostics.failure("恢复游戏资源索引失败", failure);
-            catalogResult = "服装索引未恢复：" + failure.getMessage();
+            catalogResult = t("服装索引未恢复：", "Could not restore the costume catalog: ") + language.error(failure.getMessage());
         }
-        if (variants.isEmpty()) return catalogResult + "。";
+        if (variants.isEmpty()) return catalogResult + t("。", ".");
         List<Integer> all = new ArrayList<>();
         for (int i = 0; i < variants.size(); i++) all.add(i);
         VariantResult result = processVariants(all, false, true);
-        String summary = catalogResult + "。皮肤差分恢复 " + result.changed + " 项，已是原版 " + result.already + " 项。";
+        String summary = catalogResult + fmt("。皮肤差分恢复 %d 项，已是原版 %d 项。",
+                ". Patches restored: %d. Already original: %d.", result.changed, result.already);
         if (!result.problems.isEmpty()) {
-            runOnUiThread(() -> new android.app.AlertDialog.Builder(this).setTitle("未恢复的皮肤资源")
-                    .setMessage(String.join("\n", result.problems)).setPositiveButton("知道了", null).show());
-            summary += " 另有 " + result.problems.size() + " 项未恢复。";
+            runOnUiThread(() -> new android.app.AlertDialog.Builder(this).setTitle(t("未恢复的皮肤资源", "Resources That Could Not Be Restored"))
+                    .setMessage(String.join("\n", result.problems)).setPositiveButton(t("知道了", "OK"), null).show());
+            summary += fmt(" 另有 %d 项未恢复。", " %d item(s) could not be restored.", result.problems.size());
         }
         return summary;
     }
 
     private void variantStatus(int index, String detail) {
-        runOnUiThread(() -> variantChecks.get(index).setText(variants.get(index).display() + "  ·  " + detail));
+        runOnUiThread(() -> variantChecks.get(index).setText(variantLabel(variants.get(index)) + "  ·  " + detail));
     }
 
     private String showState() throws Exception {
@@ -602,16 +684,17 @@ public final class MainActivity extends Activity {
         updateLabels(installed, catalog, true);
         int count = 0;
         for (boolean active : installed) if (active) count++;
-        return legacyLoaded ? "检测到旧版对调。应用时可以迁移，也可以一键恢复。"
-                : "资源索引版本匹配。已替换 " + count + " / " + installed.length + " 项，可继续选择。";
+        return legacyLoaded ? t("检测到旧版对调。应用时可以迁移，也可以一键恢复。", "Legacy swaps detected. You can migrate when applying changes or restore all game resources.")
+                : fmt("资源索引版本匹配。已替换 %d / %d 项，可继续选择。",
+                "Resource catalog verified. Swapped: %d of %d.", count, installed.length);
     }
 
     private String restore() throws Exception {
         phone.read();
         boolean restored = phone.restore();
         showState();
-        if (legacyLoaded) return "已恢复到上一次写入前的旧版对调状态。";
-        return restored ? "已恢复到上一次写入前的状态，手机文件校验通过。" : "索引已经处于备份状态。";
+        if (legacyLoaded) return t("已恢复到上一次写入前的旧版对调状态。", "Restored the legacy swaps that were in place before the last write.");
+        return restored ? t("已恢复到上一次写入前的状态，手机文件校验通过。", "Restored the previous state and verified the game files.") : t("索引已经处于备份状态。", "The catalog already matches the backup.");
     }
 
     private void updateLabels(boolean[] state, byte[] catalog, boolean syncChoice) {
@@ -620,7 +703,7 @@ public final class MainActivity extends Activity {
         boolean old = legacyLoaded;
         runOnUiThread(() -> {
             for (int i = 0; i < state.length; i++) {
-                badges.get(i).setText(state[i] ? (old ? "旧版待迁移" : "已替换") : "");
+                badges.get(i).setText(state[i] ? swapBadge(old) : "");
                 if (syncChoice) for (int j = 0; j < cg[i].length; j++) cgSelectors.get(i).get(j).setSelection(cg[i][j]);
             }
         });
@@ -636,7 +719,7 @@ public final class MainActivity extends Activity {
                 return;
             }
         } catch (RuntimeException stopped) {
-            showWorkError("Shizuku 未连接，请启动服务后重试。", stopped);
+            showWorkError(t("Shizuku 未连接，请启动服务后重试。", "Shizuku is disconnected. Start it and try again."), stopped);
             return;
         }
         running = true;
@@ -647,7 +730,7 @@ public final class MainActivity extends Activity {
             try { result = operation.run(); }
             catch (Exception failure) {
                 diagnostics.failure("操作中断", failure);
-                result = failure.getMessage();
+                result = language.error(failure.getMessage());
             }
             finally {
                 // Each successful write has its own verified backup.
@@ -660,7 +743,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 running = false;
                 if (isFinishing() || isDestroyed()) return;
-                status.setText(text == null ? "操作失败。请检查设备权限。" : text);
+                status.setText(text == null ? t("操作失败。请检查设备权限。", "Operation failed. Check device permissions.") : text);
                 updateControls();
             });
         }, "bd2-catalog").start();
@@ -691,7 +774,7 @@ public final class MainActivity extends Activity {
         if (report == null) return;
         LinearLayout content = vertical();
         content.setPadding(dp(20), dp(4), dp(20), dp(6));
-        TextView hint = label("日志保存在本机。请在复制和发送前查看内容。", 13);
+        TextView hint = label(t("日志保存在本机。请在复制和发送前查看内容。", "The log is stored on this phone. Review it before sharing."), 13);
         hint.setTextColor(MUTED);
         content.addView(hint);
         TextView text = label(report, 13);
@@ -701,14 +784,14 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
         new AlertDialog.Builder(this)
-                .setTitle("最近一次报错")
+                .setTitle(t("最近一次报错", "Latest Error"))
                 .setView(scroll)
-                .setNegativeButton("关闭", null)
-                .setPositiveButton("复制日志", (dialog, which) -> {
+                .setNegativeButton(t("关闭", "Close"), null)
+                .setPositiveButton(t("复制日志", "Copy Log"), (dialog, which) -> {
                     ClipboardManager clipboard = getSystemService(ClipboardManager.class);
                     if (clipboard != null) {
-                        clipboard.setPrimaryClip(ClipData.newPlainText("BD2 报错日志", report));
-                        Toast.makeText(this, "日志已复制", Toast.LENGTH_SHORT).show();
+                        clipboard.setPrimaryClip(ClipData.newPlainText(t("BD2 报错日志", "BD2 Error Log"), report));
+                        Toast.makeText(this, t("日志已复制", "Log copied"), Toast.LENGTH_SHORT).show();
                     }
                 })
                 .show();
@@ -760,6 +843,13 @@ public final class MainActivity extends Activity {
         return button;
     }
 
+    private Button headerButton(String text, Runnable action) {
+        Button button = actionButton(text, action);
+        button.setMinimumWidth(dp(48));
+        button.setSingleLine(true);
+        return button;
+    }
+
     private GradientDrawable shape(int color, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
@@ -778,16 +868,16 @@ public final class MainActivity extends Activity {
 
     private void projectInfo() {
         new AlertDialog.Builder(this).setTitle(getApplicationInfo().loadLabel(getPackageManager()) + " " + updates.currentVersion())
-                .setMessage(ShareWatermark.SHARING + "，请勿花钱购买。\n" + ShareWatermark.AUTHOR)
-                .setPositiveButton("检查更新", (dialog, which) -> updates.check(true))
-                .setNeutralButton("打开 GitHub", (dialog, which) -> openProject())
-                .setNegativeButton("关闭", null).show();
+                .setMessage(sharing() + t("，请勿花钱购买。\n", ". Please do not pay for it.\n") + authorLine())
+                .setPositiveButton(t("检查更新", "Check for Updates"), (dialog, which) -> updates.check(true))
+                .setNeutralButton(t("打开 GitHub", "Open GitHub"), (dialog, which) -> openProject())
+                .setNegativeButton(t("关闭", "Close"), null).show();
     }
 
     private void openProject() {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PROJECT))); }
         catch (android.content.ActivityNotFoundException missing) {
-            Toast.makeText(this, "没有可打开项目链接的浏览器。", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, t("没有可打开项目链接的浏览器。", "No browser is available to open the project link."), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -797,6 +887,32 @@ public final class MainActivity extends Activity {
         value.setTextSize(size);
         value.setTextColor(INK);
         return value;
+    }
+
+    private String variantName(SkinVariant variant) {
+        if (englishVariants == null) return variant.label;
+        int separator = variant.label.indexOf(' ');
+        if (separator < 0) return variant.label;
+        String costume = variant.label.substring(0, separator);
+        String resource = variant.label.substring(separator + 1);
+        if (resource.equals("立绘")) resource = "Illustration";
+        else if (resource.equals("技能动画")) resource = "Skill animation";
+        else if (resource.startsWith("互动")) resource = "Interaction" + resource.substring("互动".length());
+        return englishVariants.optString(costume, costume) + " · " + resource;
+    }
+
+    private String variantLabel(SkinVariant variant) {
+        return variantName(variant)
+                + (variant.label.startsWith("斐杰·圣诞") ? t("  · 游戏内暂未出", " · Not yet released in-game") : "")
+                + (!variant.pristine ? t("  · 需此前底包", " · Requires the earlier base resource") : "");
+    }
+
+    private String swapBadge(boolean old) { return old ? t("旧版待迁移", "Migration needed") : t("已替换", "Swapped"); }
+    private String sharing() { return t("免费分享", "Free to share"); }
+    private String authorLine() { return t("作者BD2游戏UID：12810495", "Author's BD2 UID: 12810495"); }
+    private String t(String chinese, String english) { return language.text(chinese, english); }
+    private String fmt(String chinese, String english, Object... values) {
+        return String.format(Locale.ROOT, t(chinese, english), values);
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }

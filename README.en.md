@@ -1,0 +1,79 @@
+# <img width="64" align="absmiddle" src="app/src/main/res/drawable-nodpi/ic_launcher.png" alt=""> BD2 Swap & Uncensor
+
+[简体中文](README.md) · **English**
+
+A Shizuku-powered Android tool for managing Brown Dust 2 costume visuals. Swap illustrations, skill animations, and lobby CG independently. Choose lobby clips slot by slot and restore changes from the app.
+
+[Download the latest APK](https://github.com/Aoi1227/BD2-Swap-Uncensor/releases/latest) · [Setup](#setup) · [Uncensor coverage](#uncensor-coverage)
+
+The source is public for review. Release APKs include a SHA-256 checksum.
+
+| Mode | Coverage |
+| --- | --- |
+| **Costume Swap** | 19 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
+| **Uncensor** | 16 resource patches across 7 characters, including selected illustrations, skill animations, and interactions. |
+
+## Setup
+
+1. Download the required resources in Brown Dust 2. Close the game and start Shizuku.
+2. Open the app, accept the startup notice, and tap **Read Phone Status**. Grant Shizuku access when prompted.
+3. Open a category and select the changes you want. For lobby CG, choose a clip for each available slot.
+4. Tap **Apply Selected** or **Install Selected Patches**. Open the game after verification finishes.
+
+Use **Restore Selected** or **Restore Selected Resources** to undo individual changes. **Restore Game Resources** restores the changes managed by the app. The app asks before migrating swaps from older versions.
+
+Only the Google Play build of Brown Dust 2 is supported. Builds from other app stores or game boosters have not been tested.
+
+Tap **EN** or **中文** in the header to switch languages. The app remembers your choice. After you accept the startup notice, the app checks for updates in the background. You can also check manually from **Update**.
+
+For troubleshooting, tap **Error Log** and **Copy Log**. The report stays on your device and contains the latest failed operation, device model, Android and Shizuku versions, and connection details observed by the app.
+
+## Uncensor coverage
+
+| Character | Costume | Resources |
+| --- | --- | --- |
+| Luvencia | Override Santa | Interactions 1 and 2, skill animation, illustration |
+| Mamonir | Miracle Santa | Skill animation, illustration |
+| Olivier | Magical Winter | Skill animation, illustration |
+| Sacred Justia | Pure Santa | Skill animation, illustration |
+| Valze | Santa | Illustration, marked as not yet released in-game |
+| Yuri | Forever Mascot | Interaction, skill animation |
+| Zenith | Stranger Bunny | Interaction, skill animation, illustration |
+
+## Costume pairs
+
+| Character | Base costume | Replacement |
+| --- | --- | --- |
+| Olivier | Retired Legend | Magical Winter |
+| Sylvia | The Sword Queen | Crimson Lotus |
+| Yuri | Comeback Idol | Forever Mascot |
+| Justia | Pool Party | Hot Summer Dream |
+| Teresse | Beachside Angel | Milky Bikini |
+| Zenith | Robin Hood | Stranger Bunny |
+| Liberta | Onsen Manager | Hedonist |
+| Scheherazade | Pool Party | Deliberate Ace |
+| Luvencia | Deal Snatcher | Override Santa |
+| Helena | B-Rank Idol | Rising Star |
+| Michaela | Beachside Justice | True Liberation |
+| Darian | Prophetic Dream | Herald of Enlightenment |
+| Nebris | Laid-back Lifeguard | Lucky Bikini |
+| Dalvi | Bright Moon | Butterfly Dream |
+| Blade | Young Lady | Tender Dream |
+| Tenka Izumo | Ame-no-Mitori | Special Date |
+| Ren Yamashiro | Lord of the Cosmos | Role Reversal |
+| Tyr | Innocent Bunny | Clumsy Wuff |
+| Liatris | Maid Name R | Sweet Temptation |
+
+## How it works
+
+**Costume swaps** update selected entries in the local Unity Addressables catalog. The game loads the target visuals from resources already on the phone. For lobby CG, the looping animation and its thumbnail change together.
+
+**Uncensor patches** apply binary deltas to matching resource bundles. The app checks the resource hash, keeps a backup, and verifies the result after writing through Shizuku.
+
+Game updates may require new patches. The app skips writes when the catalog or resource bundle fails verification. Modifying game resources may result in account restrictions or a ban.
+
+[Architecture notes in Chinese](docs/architecture.md) · [Coverage report](docs/coverage.json) · [Costume IDs](tools/costumes.json)
+
+## Build
+
+Use JDK 17, Android SDK Platform 34, Gradle 8.9, and the Shizuku API. Open the project in Android Studio or run `gradle :app:assembleDebug`. To include local resource patches, place `variants.json` and its referenced `variants/*.gz` under `app/local-assets/`. Android requires matching signing certificates for in-place updates. [Shizuku API](https://github.com/RikkaApps/Shizuku-API)
