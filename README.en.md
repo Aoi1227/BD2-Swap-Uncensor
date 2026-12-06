@@ -22,7 +22,7 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 
 Use **Restore Selected** or **Restore Selected Resources** to undo individual changes. **Restore Game Resources** restores the changes managed by the app. The app asks before migrating swaps from older versions.
 
-Only the Google Play build of Brown Dust 2 is supported. Builds from other app stores or game boosters have not been tested.
+The Google Play release of Brown Dust 2 for Android is the only distribution tested so far. You can use the same tool APK across in-game languages if the package name, resource paths, and file checks match. Builds from other app stores or game boosters have not been tested.
 
 Tap **EN** or **中文** in the header to switch languages. The app remembers your choice. After you accept the startup notice, the app checks for updates in the background. You can also check manually from **Update**.
 
@@ -72,7 +72,7 @@ For troubleshooting, tap **Error Log** and **Copy Log**. The report stays on you
 
 Game updates may require new patches. The app skips writes when the catalog or resource bundle fails verification. Modifying game resources may result in account restrictions or a ban.
 
-[Architecture notes in Chinese](docs/architecture.md) · [Coverage report](docs/coverage.json) · [Costume IDs](tools/costumes.json)
+[Architecture](docs/architecture.en.md) · [Coverage report](docs/coverage.json) · [Costume IDs](tools/costumes.json)
 
 ## Build
 
