@@ -1,6 +1,6 @@
 # <img width="64" align="absmiddle" src="app/src/main/res/drawable-nodpi/ic_launcher.png" alt=""> BD2 Swap & Uncensor
 
-[简体中文](README.md) · **English**
+[Repository README · 仓库首页](https://github.com/Aoi1227/BD2-Swap-Uncensor#readme)
 
 A Shizuku-powered Android tool for managing Brown Dust 2 costume visuals. Swap illustrations, skill animations, and lobby CG independently. Choose lobby clips slot by slot and restore changes from the app.
 
