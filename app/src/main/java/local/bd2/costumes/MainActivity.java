@@ -2,12 +2,16 @@ package local.bd2.costumes;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -54,13 +58,15 @@ public final class MainActivity extends Activity {
     private LinearLayout checklist, variantList, subTabs, selectionBar, actions;
     private ScrollView scroll;
     private Button restore, restoreAll, readStatus, applyButton, cancelButton, swapMode, variantMode;
+    private Button errorLog;
     private int category = -1;
     private boolean variantTab;
     private boolean running;
     private boolean catalogRead, variantsRead;
-    private boolean deviceRead, noticeAccepted;
+    private boolean deviceRead, noticeAccepted, readAttempted;
     private boolean legacyLoaded;
     private UpdateCheck updates;
+    private DiagnosticLog diagnostics;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -73,6 +79,8 @@ public final class MainActivity extends Activity {
         setContentView(page);
 
         updates = new UpdateCheck(this);
+        diagnostics = new DiagnosticLog(getFilesDir(), diagnosticEnvironment());
+        readAttempted = state != null && state.getBoolean("readAttempted");
         LinearLayout masthead = row();
         TextView heading = label(getApplicationInfo().loadLabel(getPackageManager()).toString(), 21);
         heading.setTypeface(null, Typeface.BOLD);
@@ -96,6 +104,9 @@ public final class MainActivity extends Activity {
         status.setPadding(0, dp(6), 0, 0);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         device.addView(status);
+        errorLog = actionButton("报错日志", this::showErrorLog);
+        device.addView(errorLog, new LinearLayout.LayoutParams(-1, -2));
+        updateLogButton();
         page.addView(device);
         readStatus.setEnabled(false);
         try {
@@ -109,10 +120,15 @@ public final class MainActivity extends Activity {
             } catch (java.io.FileNotFoundException absent) {
                 // The source edition can be built with the catalog tools alone.
             }
-            link = new ShizukuLink(this);
-            phone = new PhoneCatalog(getFilesDir(), link);
+            link = new ShizukuLink(this, diagnostics);
+            phone = new PhoneCatalog(getFilesDir(), link, diagnostics);
         } catch (Exception failure) {
             status.setText("读取补丁失败：" + failure.getMessage());
+            diagnostics.start("初始化 App");
+            diagnostics.failure("无法初始化资源规则", failure);
+            diagnostics.finish();
+            readAttempted = true;
+            updateLogButton();
             return;
         }
 
@@ -216,6 +232,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putBoolean("noticeAccepted", noticeAccepted);
+        state.putBoolean("readAttempted", readAttempted);
         super.onSaveInstanceState(state);
     }
 
@@ -223,6 +240,7 @@ public final class MainActivity extends Activity {
         LinearLayout body = vertical();
         body.setPadding(dp(20), dp(6), dp(20), dp(10));
         TextView warning = label("修改游戏客户端资源可能违反游戏服务条款，游戏方可能限制登录或封停账号。请自行决定是否使用。\n\n"
+                + "目前仅支持从 Google Play 下载的《棕色尘埃 2》游戏客户端。其他第三方应用商店或加速器下载的版本尚未验证。\n\n"
                 + "本工具免费分享，请勿花钱购买。\n" + ShareWatermark.AUTHOR, 15);
         body.addView(warning);
         TextView url = label(UpdateCheck.PROJECT, 13);
@@ -326,6 +344,7 @@ public final class MainActivity extends Activity {
     }
 
     private void readDevice() {
+        readAttempted = true;
         Operation read = variantTab ? this::showVariants : this::showState;
         work("正在检查游戏文件…", () -> {
             try { return read.run(); }
@@ -358,6 +377,13 @@ public final class MainActivity extends Activity {
         countSelection();
         restore.setEnabled(enabled && catalogRead);
         restoreAll.setEnabled(enabled && (catalogRead || variantsRead));
+        updateLogButton();
+    }
+
+    private void updateLogButton() {
+        boolean available = readAttempted && diagnostics.latest() != null;
+        errorLog.setVisibility(available ? View.VISIBLE : View.GONE);
+        errorLog.setEnabled(available && !running);
     }
 
     private void select(boolean selected) {
@@ -436,8 +462,16 @@ public final class MainActivity extends Activity {
                 else if (row.previous.containsKey(current)) variantStatus(i, "已装旧差分，可升级");
                 else if (current.equals(row.before)) variantStatus(i, "可安装");
                 else if (isOfficial(row)) variantStatus(i, "官方原版，差分待适配");
-                else { unknown++; variantStatus(i, "版本不符"); }
-            } catch (Exception error) { unknown++; variantStatus(i, "读取失败"); }
+                else {
+                    unknown++;
+                    variantStatus(i, "版本不符");
+                    diagnostics.failure("资源底包不匹配 · " + row.label, null);
+                }
+            } catch (Exception error) {
+                unknown++;
+                diagnostics.failure("资源读取失败 · " + row.label, error);
+                variantStatus(i, "读取失败");
+            }
         }
         variantsRead = readable != 0;
         return "已安装 " + installed + " / " + variants.size() + " 项。"
@@ -495,6 +529,7 @@ public final class MainActivity extends Activity {
                 result.changed++;
                 variantStatus(index, mark);
             } catch (Exception failure) {
+                diagnostics.failure("资源处理失败 · " + row.label, failure);
                 String detail = failure.getMessage();
                 variantStatus(index, detail == null ? "操作失败" : detail);
                 result.problems.add(row.label);
@@ -534,6 +569,7 @@ public final class MainActivity extends Activity {
             updateLabels(result, catalog, true);
             catalogResult = "已恢复 " + restored + " 项索引替换";
         } catch (Exception failure) {
+            diagnostics.failure("恢复游戏资源索引失败", failure);
             catalogResult = "服装索引未恢复：" + failure.getMessage();
         }
         if (variants.isEmpty()) return catalogResult + "。";
@@ -591,11 +627,15 @@ public final class MainActivity extends Activity {
 
     private void work(String message, Operation operation) {
         if (running) return;
+        diagnostics.start(message);
         try {
-            String authorization = ShizukuLink.authorizationMessage();
-            if (authorization != null) { status.setText(authorization); return; }
+            String authorization = link.authorizationMessage();
+            if (authorization != null) {
+                showWorkError(authorization, null);
+                return;
+            }
         } catch (RuntimeException stopped) {
-            status.setText("Shizuku 未连接，请启动服务后重试。");
+            showWorkError("Shizuku 未连接，请启动服务后重试。", stopped);
             return;
         }
         running = true;
@@ -605,12 +645,16 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             String result;
             try { result = operation.run(); }
-            catch (Exception failure) { result = failure.getMessage(); }
+            catch (Exception failure) {
+                diagnostics.failure("操作中断", failure);
+                result = failure.getMessage();
+            }
             finally {
                 // Each successful write has its own verified backup.
                 phone.current.delete();
                 phone.next.delete();
                 link.close();
+                diagnostics.finish();
             }
             String text = result;
             runOnUiThread(() -> {
@@ -621,6 +665,54 @@ public final class MainActivity extends Activity {
                 if (firstRead && deviceRead && noticeAccepted) updates.check(false);
             });
         }, "bd2-catalog").start();
+    }
+
+    private void showWorkError(String message, Throwable failure) {
+        status.setText(message);
+        diagnostics.failure(message, failure);
+        diagnostics.finish();
+        updateLogButton();
+    }
+
+    private String diagnosticEnvironment() {
+        String managerVersion = "未检测到";
+        try {
+            managerVersion = getPackageManager().getPackageInfo("moe.shizuku.privileged.api", 0).versionName;
+        } catch (PackageManager.NameNotFoundException unavailable) {
+            // A separate Shizuku manager may not be installed.
+        }
+        return "App " + updates.currentVersion()
+                + "\n设备 " + Build.MANUFACTURER + " " + Build.MODEL
+                + "\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
+                + "\nShizuku 应用 " + managerVersion;
+    }
+
+    private void showErrorLog() {
+        String report = diagnostics.latest();
+        if (report == null) return;
+        LinearLayout content = vertical();
+        content.setPadding(dp(20), dp(4), dp(20), dp(6));
+        TextView hint = label("日志保存在本机。请在复制和发送前查看内容。", 13);
+        hint.setTextColor(MUTED);
+        content.addView(hint);
+        TextView text = label(report, 13);
+        text.setTextIsSelectable(true);
+        text.setPadding(0, dp(8), 0, 0);
+        content.addView(text);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        new AlertDialog.Builder(this)
+                .setTitle("最近一次报错")
+                .setView(scroll)
+                .setNegativeButton("关闭", null)
+                .setPositiveButton("复制日志", (dialog, which) -> {
+                    ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("BD2 报错日志", report));
+                        Toast.makeText(this, "日志已复制", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
     }
 
     private String readAsset(String name) throws Exception {

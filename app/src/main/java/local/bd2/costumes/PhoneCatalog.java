@@ -13,12 +13,14 @@ final class PhoneCatalog {
     private final File directory;
     private final File receipt;
     private final ShizukuLink link;
+    private final DiagnosticLog diagnostics;
     final File current;
     final File next;
 
-    PhoneCatalog(File directory, ShizukuLink link) {
+    PhoneCatalog(File directory, ShizukuLink link, DiagnosticLog diagnostics) {
         this.directory = directory;
         this.link = link;
+        this.diagnostics = diagnostics;
         current = new File(directory, "catalog-current.tmp");
         next = new File(directory, "catalog-next.tmp");
         receipt = new File(directory, "last-install.txt");
@@ -27,11 +29,13 @@ final class PhoneCatalog {
     void read() throws Exception { read(null); }
 
     void read(String bundlePath) throws Exception {
+        diagnostics.event(bundlePath == null ? "请求读取游戏资源索引" : "请求读取游戏资源包");
         ICatalogService service = link.connect();
         int mode = ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE | ParcelFileDescriptor.MODE_WRITE_ONLY;
         try (ParcelFileDescriptor file = ParcelFileDescriptor.open(current, mode)) {
             check(service.readFile(bundlePath, file));
         }
+        diagnostics.event("游戏文件读取完成");
     }
 
     void apply(String from, String to) throws Exception {
@@ -68,11 +72,13 @@ final class PhoneCatalog {
     }
 
     private void replace(String bundlePath, File old, File replacement, String from, String to) throws Exception {
+        diagnostics.event(bundlePath == null ? "请求写入游戏资源索引" : "请求写入游戏资源包");
         ICatalogService service = link.connect();
         try (ParcelFileDescriptor original = ParcelFileDescriptor.open(old, ParcelFileDescriptor.MODE_READ_ONLY);
              ParcelFileDescriptor updated = ParcelFileDescriptor.open(replacement, ParcelFileDescriptor.MODE_READ_ONLY)) {
             check(service.replaceFile(bundlePath, original, updated, from, to));
         }
+        diagnostics.event("游戏文件写入完成");
     }
 
     private static void check(String detail) throws IOException {
