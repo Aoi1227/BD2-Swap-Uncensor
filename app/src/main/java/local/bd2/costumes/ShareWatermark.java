@@ -10,16 +10,14 @@ import android.graphics.drawable.Drawable;
 
 final class ShareWatermark extends Drawable {
     private final String sharing;
-    private final String author;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
     private int alpha = 255;
 
-    ShareWatermark(float density, String sharing, String author) {
+    ShareWatermark(float density, String sharing) {
         this.density = density;
         this.sharing = sharing;
-        this.author = author;
         paint.setColor(0xffb2ddd5);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
@@ -41,9 +39,6 @@ final class ShareWatermark extends Drawable {
                 paint.setAlpha(33 * alpha / 255);
                 paint.setTextSize(30 * density);
                 canvas.drawText(sharing, x, y, paint);
-                paint.setAlpha(40 * alpha / 255);
-                paint.setTextSize(12 * density);
-                canvas.drawText(author, x, y + 19 * density, paint);
                 canvas.restoreToCount(tile);
             }
         }

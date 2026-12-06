@@ -104,10 +104,10 @@ public final class MainActivity extends Activity {
         languageSpace.setMarginStart(dp(6));
         masthead.addView(languageButton, languageSpace);
         page.addView(masthead);
-        TextView author = label(sharing() + " · " + authorLine(), 13);
-        author.setTextColor(ACCENT);
-        author.setPadding(0, 0, 0, dp(10));
-        page.addView(author);
+        TextView sharingLabel = label(sharing(), 13);
+        sharingLabel.setTextColor(ACCENT);
+        sharingLabel.setPadding(0, 0, 0, dp(10));
+        page.addView(sharingLabel);
         LinearLayout device = vertical();
         device.setPadding(dp(12), dp(6), dp(12), dp(8));
         device.setBackground(shape(SURFACE, 14));
@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
         lists.addView(variantList);
         scroll.addView(lists);
         FrameLayout listArea = new FrameLayout(this);
-        listArea.setBackground(new ShareWatermark(getResources().getDisplayMetrics().density, sharing(), authorLine()));
+        listArea.setBackground(new ShareWatermark(getResources().getDisplayMetrics().density, sharing()));
         listArea.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         page.addView(listArea, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
         body.setPadding(dp(20), dp(6), dp(20), dp(10));
         TextView warning = label(t("修改游戏客户端资源可能违反游戏服务条款，游戏方可能限制登录或封停账号。请自行决定是否使用。\n\n", "Modifying game resources may violate the game's terms of service. The publisher may restrict or ban your account. Use at your discretion.\n\n")
                 + t("目前仅支持从 Google Play 下载的《棕色尘埃 2》游戏客户端。其他第三方应用商店或加速器下载的版本尚未验证。\n\n", "Only the Google Play build of Brown Dust 2 is supported. Builds from other app stores or game boosters have not been tested.\n\n")
-                + t("本工具免费分享，请勿花钱购买。\n", "This tool is free. Please do not pay for it.\n") + authorLine(), 15);
+                + t("本工具免费分享，请勿花钱购买。", "This tool is free. Please do not pay for it."), 15);
         body.addView(warning);
         TextView url = label(UpdateCheck.PROJECT, 13);
         url.setTextColor(ACCENT);
@@ -868,7 +868,7 @@ public final class MainActivity extends Activity {
 
     private void projectInfo() {
         new AlertDialog.Builder(this).setTitle(getApplicationInfo().loadLabel(getPackageManager()) + " " + updates.currentVersion())
-                .setMessage(sharing() + t("，请勿花钱购买。\n", ". Please do not pay for it.\n") + authorLine())
+                .setMessage(sharing() + t("，请勿花钱购买。", ". Please do not pay for it."))
                 .setPositiveButton(t("检查更新", "Check for Updates"), (dialog, which) -> updates.check(true))
                 .setNeutralButton(t("打开 GitHub", "Open GitHub"), (dialog, which) -> openProject())
                 .setNegativeButton(t("关闭", "Close"), null).show();
@@ -909,7 +909,6 @@ public final class MainActivity extends Activity {
 
     private String swapBadge(boolean old) { return old ? t("旧版待迁移", "Migration needed") : t("已替换", "Swapped"); }
     private String sharing() { return t("免费分享", "Free to share"); }
-    private String authorLine() { return t("作者BD2游戏UID：12810495", "Author's BD2 UID: 12810495"); }
     private String t(String chinese, String english) { return language.text(chinese, english); }
     private String fmt(String chinese, String english, Object... values) {
         return String.format(Locale.ROOT, t(chinese, english), values);
