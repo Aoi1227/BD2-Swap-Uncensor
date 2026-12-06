@@ -60,7 +60,6 @@ final class CatalogPatch {
 
     static final class Group {
         final String id, category, character, base, costume;
-        final String aliases;
         final List<Edit> edits = new ArrayList<>();
         final List<CgInlet> inlets = new ArrayList<>();
 
@@ -70,10 +69,6 @@ final class CatalogPatch {
             character = row.optString("character");
             base = row.optString("base");
             costume = row.optString("costume");
-            JSONArray names = row.optJSONArray("aliases");
-            List<String> values = new ArrayList<>();
-            if (names != null) for (int i = 0; i < names.length(); i++) values.add(names.getString(i));
-            aliases = String.join(" ", values);
             JSONArray changes = row.getJSONArray("changes");
             for (int i = 0; i < changes.length(); i++) edits.add(new Edit(changes.getJSONArray(i)));
             JSONArray cg = row.optJSONArray("cg");

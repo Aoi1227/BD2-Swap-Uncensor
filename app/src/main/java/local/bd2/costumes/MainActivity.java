@@ -14,12 +14,12 @@ import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
@@ -27,10 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
@@ -49,19 +46,19 @@ public final class MainActivity extends Activity {
     private final List<SkinVariant> variants = new ArrayList<>();
     private final List<View> controls = new ArrayList<>();
     private final List<Button> tabs = new ArrayList<>();
-    private CatalogPatch patch, legacy;
+    private CatalogPatch patch;
+    private CatalogMigration migration;
     private PhoneCatalog phone;
     private ShizukuLink link;
-    private TextView status, sectionTitle, selectionCount, empty;
-    private LinearLayout checklist, variantList;
+    private TextView status, selectionCount;
+    private LinearLayout checklist, variantList, subTabs, selectionBar, actions;
     private ScrollView scroll;
-    private EditText search;
-    private Button restore, restoreAll, readStatus, applyButton, cancelButton;
-    private Button variantToggle;
-    private int category;
+    private Button restore, restoreAll, readStatus, applyButton, cancelButton, swapMode, variantMode;
+    private int category = -1;
     private boolean variantTab;
     private boolean running;
     private boolean catalogRead, variantsRead;
+    private boolean deviceRead, noticeAccepted;
     private boolean legacyLoaded;
     private UpdateCheck updates;
 
@@ -73,9 +70,6 @@ public final class MainActivity extends Activity {
         page.setBackgroundColor(BACKGROUND);
         getWindow().setStatusBarColor(BACKGROUND);
         getWindow().setNavigationBarColor(BACKGROUND);
-        page.setFocusableInTouchMode(true);
-        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         setContentView(page);
 
         updates = new UpdateCheck(this);
@@ -84,6 +78,7 @@ public final class MainActivity extends Activity {
         heading.setTypeface(null, Typeface.BOLD);
         masthead.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         Button project = button("项目与更新", this::projectInfo);
+        project.setEnabled(false);
         masthead.addView(project, new LinearLayout.LayoutParams(-2, -2));
         page.addView(masthead);
         TextView author = label(ShareWatermark.SHARING + " · " + ShareWatermark.AUTHOR, 13);
@@ -93,7 +88,7 @@ public final class MainActivity extends Activity {
         LinearLayout device = vertical();
         device.setPadding(dp(12), dp(6), dp(12), dp(8));
         device.setBackground(shape(SURFACE, 14));
-        readStatus = button("读取手机状态", () -> work("正在检查游戏文件…", variantTab ? this::showVariants : this::showState));
+        readStatus = button("读取手机状态", this::readDevice);
         style(readStatus, true);
         device.addView(readStatus, new LinearLayout.LayoutParams(-1, -2));
         status = label("请先启动 Shizuku，再读取手机状态。", 13);
@@ -105,7 +100,8 @@ public final class MainActivity extends Activity {
         readStatus.setEnabled(false);
         try {
             patch = new CatalogPatch(readAsset("groups.json"));
-            legacy = new CatalogPatch(readAsset("legacy-groups.json"));
+            migration = new CatalogMigration(patch, new CatalogPatch(readAsset("groups-2.0.2.json")),
+                    new CatalogPatch(readAsset("legacy-groups.json")));
             try {
                 JSONArray list = new JSONArray(readAsset("variants.json"));
                 for (int i = 0; i < list.length(); i++) variants.add(new SkinVariant(list.getJSONObject(i)));
@@ -120,58 +116,45 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        LinearLayout switcher = row();
-        switcher.setPadding(0, dp(8), 0, dp(4));
+        LinearLayout modes = row();
+        modes.setPadding(0, dp(8), 0, dp(4));
+        swapMode = button("皮肤替换", () -> showTab(category < 0 ? 0 : category, false));
+        variantMode = button("皮肤反和谐", this::openVariants);
+        modes.addView(swapMode);
+        modes.addView(variantMode);
+        page.addView(modes);
+
+        subTabs = row();
+        subTabs.setPadding(0, 0, 0, dp(4));
         for (int i = 0; i < SECTIONS.length; i++) {
             int tab = i;
             Button item = button(TAB_NAMES[i], () -> showTab(tab, false));
             tabs.add(item);
-            switcher.addView(item);
+            subTabs.addView(item);
         }
-        page.addView(switcher);
+        page.addView(subTabs);
 
-        LinearLayout filter = row();
-        sectionTitle = label("", 16);
-        sectionTitle.setTypeface(null, Typeface.BOLD);
-        filter.addView(sectionTitle, new LinearLayout.LayoutParams(0, -2, 1));
-        variantToggle = button("", () -> showTab(0, !variantTab));
-        filter.addView(variantToggle, new LinearLayout.LayoutParams(-2, -2));
-        page.addView(filter);
-        search = new EditText(this);
-        search.setSingleLine();
-        search.setTextSize(14);
-        search.setTextColor(INK);
-        search.setHintTextColor(MUTED);
-        search.setHint("搜索角色或服装");
-        search.setContentDescription("搜索角色或服装");
-        search.setBackground(shape(SURFACE, 8));
-        search.setPadding(dp(12), 0, dp(12), 0);
-        search.setMinimumHeight(dp(48));
-        page.addView(search, new LinearLayout.LayoutParams(-1, -2));
-        search.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { filterRows(); }
-            @Override public void afterTextChanged(android.text.Editable s) {}
-        });
-        LinearLayout filters = row();
+        selectionBar = row();
         selectionCount = label("", 13);
         selectionCount.setTextColor(MUTED);
-        filters.addView(selectionCount, new LinearLayout.LayoutParams(0, -2, 1));
-        filters.addView(button("全选可见", () -> select(true)), new LinearLayout.LayoutParams(-2, -2));
-        filters.addView(button("清空选择", () -> select(false)), new LinearLayout.LayoutParams(-2, -2));
-        page.addView(filters);
+        selectionBar.addView(selectionCount, new LinearLayout.LayoutParams(0, -2, 1));
+        selectionBar.addView(button("全选", () -> select(true)), new LinearLayout.LayoutParams(-2, -2));
+        selectionBar.addView(button("清空选择", () -> select(false)), new LinearLayout.LayoutParams(-2, -2));
+        page.addView(selectionBar);
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout lists = vertical();
         checklist = vertical();
         for (CatalogPatch.Group group : patch.groups) {
+            boolean lobby = "lobby".equals(group.category);
+            String pairingText = lobby ? group.costume : group.base + "  ↔  " + group.costume;
             LinearLayout card = vertical();
             card.setPadding(dp(8), 0, dp(8), dp(8));
             card.setBackground(shape(0xe5192b24, 12));
             LinearLayout main = row();
             CheckBox item = checkbox(group.character);
-            item.setContentDescription(group.character + "，" + group.base + "和" + group.costume);
+            item.setContentDescription(group.character + "，" + pairingText);
             item.setTypeface(null, Typeface.BOLD);
             checks.add(item);
             main.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
@@ -180,7 +163,7 @@ public final class MainActivity extends Activity {
             main.addView(badge, new LinearLayout.LayoutParams(-2, -2));
             badges.add(badge);
             card.addView(main);
-            TextView pairing = label(group.base + "  ↔  " + group.costume, 14);
+            TextView pairing = label(pairingText, 14);
             pairing.setPadding(dp(36), 0, 0, dp(3));
             card.addView(pairing);
             List<Spinner> selectors = new ArrayList<>();
@@ -208,16 +191,13 @@ public final class MainActivity extends Activity {
         }
         lists.addView(checklist);
         lists.addView(variantList);
-        empty = label("找不到符合条件的角色或服装。", 15);
-        empty.setPadding(dp(10), dp(16), dp(10), 0);
-        lists.addView(empty);
         scroll.addView(lists);
         FrameLayout listArea = new FrameLayout(this);
         listArea.setBackground(new ShareWatermark(getResources().getDisplayMetrics().density));
         listArea.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         page.addView(listArea, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout actions = row();
+        actions = row();
         applyButton = button("应用所选", () -> change(true));
         cancelButton = button("取消所选对调", () -> change(false));
         actions.addView(applyButton);
@@ -229,17 +209,51 @@ public final class MainActivity extends Activity {
         restoreAll = button("一键恢复游戏资源", () -> work("正在恢复本工具管理的游戏资源…", this::restoreAll));
         recovery.addView(restoreAll);
         page.addView(recovery);
-        showTab(0, false);
-        if (state == null) showStartupNotice();
+        showTab(-1, false);
+        noticeAccepted = state != null && state.getBoolean("noticeAccepted");
+        if (!noticeAccepted) showStartupNotice();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("noticeAccepted", noticeAccepted);
+        super.onSaveInstanceState(state);
     }
 
     private void showStartupNotice() {
-        new AlertDialog.Builder(this)
+        LinearLayout body = vertical();
+        body.setPadding(dp(20), dp(6), dp(20), dp(10));
+        TextView warning = label("修改游戏客户端资源可能违反游戏服务条款，游戏方可能限制登录或封停账号。请自行决定是否使用。\n\n"
+                + "本工具免费分享，请勿花钱购买。\n" + ShareWatermark.AUTHOR, 15);
+        body.addView(warning);
+        TextView url = label(UpdateCheck.PROJECT, 13);
+        url.setTextColor(ACCENT);
+        url.setPadding(0, dp(8), 0, dp(10));
+        body.addView(url);
+
+        ScrollView content = new ScrollView(this);
+        content.addView(body);
+        AlertDialog notice = new AlertDialog.Builder(this)
                 .setTitle("封号风险与免费分享")
-                .setMessage("修改游戏客户端资源可能违反游戏服务条款，游戏方可能限制登录或封停账号。请自行决定是否使用。\n\n"
-                        + "本工具免费分享，请勿花钱购买。\n" + ShareWatermark.AUTHOR)
-                .setPositiveButton("我已了解", (dialog, which) -> updates.check(false))
-                .show();
+                .setView(content)
+                .setCancelable(false)
+                .create();
+        LinearLayout decisions = row();
+        decisions.addView(actionButton("跳转 GitHub", this::openProject));
+        Button agree = actionButton("我已了解", () -> {
+            noticeAccepted = true;
+            notice.dismiss();
+        });
+        style(agree, true);
+        decisions.addView(agree);
+        body.addView(decisions);
+        Button decline = actionButton("我不了解", () -> {
+            notice.dismiss();
+            finishAndRemoveTask();
+        });
+        LinearLayout.LayoutParams bottom = new LinearLayout.LayoutParams(-1, -2);
+        bottom.topMargin = dp(8);
+        body.addView(decline, bottom);
+        notice.show();
     }
 
     private CheckBox checkbox(String title) {
@@ -276,45 +290,47 @@ public final class MainActivity extends Activity {
     private void showTab(int tab, boolean settings) {
         category = tab;
         variantTab = settings;
+        boolean swapping = !settings && tab >= 0;
+        swapMode.setSelected(swapping);
+        variantMode.setSelected(settings);
+        style(swapMode, swapping);
+        style(variantMode, settings);
+        subTabs.setVisibility(swapping ? View.VISIBLE : View.GONE);
         for (int i = 0; i < tabs.size(); i++) {
             tabs.get(i).setSelected(i == tab);
             style(tabs.get(i), i == tab);
         }
-        sectionTitle.setText(settings ? "皮肤反和谐" : "服装配对");
-        variantToggle.setText(settings ? "返回服装配对" : "皮肤反和谐");
-        variantToggle.setVisibility(tab == 0 && !variants.isEmpty() ? View.VISIBLE : View.GONE);
-        checklist.setVisibility(settings ? View.GONE : View.VISIBLE);
+        checklist.setVisibility(swapping ? View.VISIBLE : View.GONE);
         variantList.setVisibility(settings ? View.VISIBLE : View.GONE);
-        restore.setVisibility(settings ? View.GONE : View.VISIBLE);
+        selectionBar.setVisibility(swapping || settings ? View.VISIBLE : View.GONE);
+        actions.setVisibility(swapping || settings ? View.VISIBLE : View.GONE);
+        restore.setVisibility(swapping ? View.VISIBLE : View.GONE);
         applyButton.setText(settings ? "安装所选差分" : "应用所选");
         style(applyButton, true);
         cancelButton.setText(settings ? "恢复所选资源" : "恢复所选");
-        boolean read = settings ? variantsRead : catalogRead;
-        status.setText(read ? (legacyLoaded && !settings ? "已读取旧版对调，写入时可迁移。" : "已读取设备。写入前请关闭游戏。")
-                : "请先点击「读取手机状态」。");
-        filterRows();
+        if (deviceRead) {
+            boolean read = settings ? variantsRead : catalogRead;
+            status.setText(read ? (legacyLoaded && !settings ? "已读取旧版对调，写入时可迁移。" : "已读取设备。写入前请关闭游戏。")
+                    : "本类资源未校验通过，请读取手机状态。");
+        }
+        for (int i = 0; i < cards.size(); i++) {
+            cards.get(i).setVisibility(swapping && inCategory(i) ? View.VISIBLE : View.GONE);
+        }
         scroll.scrollTo(0, 0);
         updateControls();
     }
 
-    private void filterRows() {
-        String query = search.getText().toString().trim().toLowerCase(Locale.ROOT);
-        int visible = 0;
-        for (int i = 0; i < cards.size(); i++) {
-            CatalogPatch.Group group = patch.groups.get(i);
-            boolean show = !variantTab && group.category.equals(SECTIONS[category])
-                    && (group.character + " " + group.base + " " + group.costume + " " + group.aliases)
-                            .toLowerCase(Locale.ROOT).contains(query);
-            cards.get(i).setVisibility(show ? View.VISIBLE : View.GONE);
-            if (show) visible++;
-        }
-        for (int i = 0; i < variants.size(); i++) {
-            boolean show = variantTab && variants.get(i).display().toLowerCase(Locale.ROOT).contains(query);
-            variantChecks.get(i).setVisibility(show ? View.VISIBLE : View.GONE);
-            if (show) visible++;
-        }
-        empty.setVisibility(visible == 0 ? View.VISIBLE : View.GONE);
-        countSelection();
+    private void openVariants() {
+        showTab(category, true);
+        if (!variantsRead) readDevice();
+    }
+
+    private void readDevice() {
+        Operation read = variantTab ? this::showVariants : this::showState;
+        work("正在检查游戏文件…", () -> {
+            try { return read.run(); }
+            finally { deviceRead = true; }
+        });
     }
 
     private void countSelection() {
@@ -325,27 +341,32 @@ public final class MainActivity extends Activity {
         }
         if (variantTab) for (CheckBox box : variantChecks) if (box.isChecked()) total++;
         selectionCount.setText("已选 " + total + " 项");
-        boolean ready = !running && total > 0 && (variantTab ? variantsRead : catalogRead);
+        boolean ready = deviceRead && !running && total > 0 && (variantTab ? variantsRead : catalogRead);
         applyButton.setEnabled(ready);
         cancelButton.setEnabled(ready);
     }
 
-    private boolean inCategory(int index) { return patch.groups.get(index).category.equals(SECTIONS[category]); }
+    private boolean inCategory(int index) {
+        return category >= 0 && patch.groups.get(index).category.equals(SECTIONS[category]);
+    }
 
     private void updateControls() {
-        for (View view : controls) view.setEnabled(!running);
+        boolean enabled = deviceRead && !running;
+        for (View view : controls) view.setEnabled(enabled);
+        readStatus.setEnabled(!running);
+        variantMode.setEnabled(enabled && !variants.isEmpty());
         countSelection();
-        restore.setEnabled(!running && catalogRead);
-        restoreAll.setEnabled(!running && (catalogRead || variantsRead));
+        restore.setEnabled(enabled && catalogRead);
+        restoreAll.setEnabled(enabled && (catalogRead || variantsRead));
     }
 
     private void select(boolean selected) {
         if (variantTab) {
-            for (CheckBox box : variantChecks) if (!selected || box.getVisibility() == View.VISIBLE) box.setChecked(selected);
+            for (CheckBox box : variantChecks) box.setChecked(selected);
             return;
         }
         for (int i = 0; i < checks.size(); i++) {
-            if (inCategory(i) && (!selected || cards.get(i).getVisibility() == View.VISIBLE)) checks.get(i).setChecked(selected);
+            if (inCategory(i)) checks.get(i).setChecked(selected);
         }
     }
 
@@ -353,7 +374,7 @@ public final class MainActivity extends Activity {
         if (variantTab) { changeVariants(swap); return; }
         if (legacyLoaded) {
             new AlertDialog.Builder(this).setTitle("迁移旧版对调")
-                    .setMessage("旧版启用的服装会转为对应的三类替换。大厅 CG 会采用新配对的默认段落，本次选择会同时生效。")
+                    .setMessage("新版大厅 CG 会将替换皮肤的动画装到原皮入口。迁移会恢复旧版的反向替换，并同时应用本次选择。")
                     .setNegativeButton("取消", null)
                     .setPositiveButton("迁移并继续", (dialog, which) -> changeCatalog(swap, true)).show();
             return;
@@ -379,15 +400,12 @@ public final class MainActivity extends Activity {
             phone.read();
             byte[] catalog = Files.readAllBytes(phone.current.toPath());
             String from = CatalogPatch.hash(catalog);
-            boolean[] installed;
-            boolean migrated = false;
-            try { installed = patch.inspect(catalog); }
-            catch (java.io.IOException incompatible) {
-                boolean[] previous = legacy.inspect(catalog);
-                if (!allowMigration) throw new java.io.IOException("检测到旧版对调，请重新读取手机状态后确认迁移。");
-                installed = migrate(catalog, previous);
-                migrated = true;
+            CatalogMigration.State state = migration.inspect(catalog);
+            boolean migrated = state.rules != patch;
+            if (migrated && !allowMigration) {
+                throw new java.io.IOException("检测到旧版对调，请重新读取手机状态后确认迁移。");
             }
+            boolean[] installed = migration.convert(catalog, state);
             int changed = 0;
             for (int i = 0; i < selected.length; i++) {
                 if (!selected[i]) continue;
@@ -404,20 +422,6 @@ public final class MainActivity extends Activity {
             updateLabels(result, catalog, migrated);
             return (migrated ? "旧版对调已迁移。" : "") + (swap ? "已替换 " : "已恢复 ") + changed + " 项，校验通过。";
         });
-    }
-
-    private boolean[] migrate(byte[] catalog, boolean[] previous) throws Exception {
-        Set<String> active = new HashSet<>();
-        for (int i = 0; i < previous.length; i++) {
-            if (!previous[i]) continue;
-            active.add(legacy.groups.get(i).id);
-            legacy.setGroup(catalog, i, false);
-        }
-        patch.inspect(catalog);
-        for (int i = 0; i < patch.groups.size(); i++) {
-            if (active.contains(patch.groups.get(i).id)) patch.setGroup(catalog, i, true);
-        }
-        return patch.inspect(catalog);
     }
 
     private String showVariants() {
@@ -517,18 +521,9 @@ public final class MainActivity extends Activity {
         try {
             phone.read();
             byte[] catalog = Files.readAllBytes(phone.current.toPath());
-            CatalogPatch source = patch;
-            boolean[] installed;
-            try { installed = source.inspect(catalog); }
-            catch (java.io.IOException incompatible) {
-                source = legacy;
-                installed = source.inspect(catalog);
-            }
+            CatalogMigration.State state = migration.inspect(catalog);
             String from = CatalogPatch.hash(catalog);
-            int restored = 0;
-            for (int i = 0; i < installed.length; i++) {
-                if (installed[i]) { source.setGroup(catalog, i, false); restored++; }
-            }
+            int restored = state.restore(catalog);
             boolean[] result = patch.inspect(catalog);
             if (restored != 0) {
                 Files.write(phone.next.toPath(), catalog);
@@ -563,13 +558,9 @@ public final class MainActivity extends Activity {
         legacyLoaded = false;
         phone.read();
         byte[] catalog = Files.readAllBytes(phone.current.toPath());
-        boolean[] installed;
-        try { installed = patch.inspect(catalog); }
-        catch (java.io.IOException incompatible) {
-            boolean[] previous = legacy.inspect(catalog);
-            installed = migrate(catalog, previous);
-            legacyLoaded = true;
-        }
+        CatalogMigration.State state = migration.inspect(catalog);
+        boolean[] installed = migration.convert(catalog, state);
+        legacyLoaded = state.rules != patch;
         catalogRead = true;
         updateLabels(installed, catalog, true);
         int count = 0;
@@ -608,6 +599,7 @@ public final class MainActivity extends Activity {
             return;
         }
         running = true;
+        boolean firstRead = !deviceRead;
         status.setText(message);
         updateControls();
         new Thread(() -> {
@@ -623,8 +615,10 @@ public final class MainActivity extends Activity {
             String text = result;
             runOnUiThread(() -> {
                 running = false;
+                if (isFinishing() || isDestroyed()) return;
                 status.setText(text == null ? "操作失败。请检查设备权限。" : text);
                 updateControls();
+                if (firstRead && deviceRead && noticeAccepted) updates.check(false);
             });
         }, "bd2-catalog").start();
     }
@@ -651,6 +645,12 @@ public final class MainActivity extends Activity {
     }
 
     private Button button(String text, Runnable action) {
+        Button button = actionButton(text, action);
+        controls.add(button);
+        return button;
+    }
+
+    private Button actionButton(String text, Runnable action) {
         Button button = new Button(this);
         button.setText(text);
         button.setTextSize(13);
@@ -666,7 +666,6 @@ public final class MainActivity extends Activity {
         lp.setMargins(dp(2), 0, dp(2), 0);
         button.setLayoutParams(lp);
         style(button, false);
-        controls.add(button);
         return button;
     }
 
@@ -690,13 +689,15 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(getApplicationInfo().loadLabel(getPackageManager()) + " " + updates.currentVersion())
                 .setMessage(ShareWatermark.SHARING + "，请勿花钱购买。\n" + ShareWatermark.AUTHOR)
                 .setPositiveButton("检查更新", (dialog, which) -> updates.check(true))
-                .setNeutralButton("打开 GitHub", (dialog, which) -> {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PROJECT))); }
-                    catch (android.content.ActivityNotFoundException missing) {
-                        status.setText("没有可打开项目链接的浏览器。");
-                    }
-                })
+                .setNeutralButton("打开 GitHub", (dialog, which) -> openProject())
                 .setNegativeButton("关闭", null).show();
+    }
+
+    private void openProject() {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PROJECT))); }
+        catch (android.content.ActivityNotFoundException missing) {
+            Toast.makeText(this, "没有可打开项目链接的浏览器。", Toast.LENGTH_LONG).show();
+        }
     }
 
     private TextView label(String text, int size) {

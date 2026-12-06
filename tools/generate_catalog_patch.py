@@ -85,8 +85,7 @@ def build(catalog, pairs):
         sections = {category: [] for category in ("skin", "skill", "lobby")}
         missing = {category: [] for category in sections}
         inlets = []
-        for source_id, source_title, target_id, target_title in (
-                (base_id, base, style_id, style), (style_id, style, base_id, base)):
+        for source_id, target_id in ((base_id, style_id), (style_id, base_id)):
             source_keys = addresses(by_name, source_id)
             target_keys = addresses(by_name, target_id)
             slots = sorted(int(match[1] or 1) for key in target_keys
@@ -94,6 +93,8 @@ def build(catalog, pairs):
             selected = {}
             for template, source_name in source_keys.items():
                 match = LOOP.fullmatch(template) or COVER.fullmatch(template)
+                if match and source_id != base_id:
+                    continue
                 category = "lobby" if match else ("skin" if SKIN.fullmatch(template) else "skill")
                 for index in by_name[source_name]:
                     entry = entries[index]
@@ -124,7 +125,7 @@ def build(catalog, pairs):
                 default = next((pos for pos, choice in enumerate(choices) if slots[choice] == slot), 0)
                 selector = len(inlets)
                 if len(choices) > 1:
-                    inlets.append({"label": f"{source_title} · 入口 {slot} → {target_title}",
+                    inlets.append({"label": f"大厅入口 {slot}",
                                    "options": len(choices), "default": default,
                                    "stages": [slots[choice] for choice in choices]})
                 for index, _, targets in records:

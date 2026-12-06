@@ -4,205 +4,205 @@
     "rows": {
       "skin": 18,
       "skill": 16,
-      "lobby": 12
+      "lobby": 6
     },
     "missing": {},
-    "selectors": 5
+    "selectors": 3
   },
   {
     "character": "席比雅",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 10
+      "lobby": 6
     },
     "missing": {
       "skin": [
         "illust_char001092_221.png"
       ]
     },
-    "selectors": 5
+    "selectors": 3
   },
   {
     "character": "尤里",
     "rows": {
       "skin": 16,
       "skill": 16,
-      "lobby": 10
+      "lobby": 4
     },
     "missing": {
       "skin": [
         "illust_char065193_224.png"
       ]
     },
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "悠丝缇亚",
     "rows": {
       "skin": 17,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "泰瑞丝",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 10
+      "lobby": 6
     },
     "missing": {},
-    "selectors": 5
+    "selectors": 3
   },
   {
     "character": "杰尼斯",
     "rows": {
       "skin": 16,
       "skill": 16,
-      "lobby": 12
+      "lobby": 4
     },
     "missing": {
       "skin": [
         "illust_char061402_101.png"
       ]
     },
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "黎维塔",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 10
+      "lobby": 4
     },
     "missing": {
       "skin": [
         "illust_char003892_190.png"
       ]
     },
-    "selectors": 5
+    "selectors": 2
   },
   {
     "character": "莎赫拉查德",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "卢班希亚",
     "rows": {
       "skin": 16,
       "skill": 16,
-      "lobby": 12
+      "lobby": 4
     },
     "missing": {
       "skin": [
         "illust_char067592_233.png"
       ]
     },
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "海伦娜",
     "rows": {
       "skin": 18,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "米卡艾拉",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "达丽安",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "内布利斯",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "达非",
     "rows": {
       "skin": 17,
       "skill": 8,
-      "lobby": 10
+      "lobby": 6
     },
     "missing": {
       "skin": [
         "illust_char061392_220.png"
       ]
     },
-    "selectors": 5
+    "selectors": 3
   },
   {
     "character": "布莱德",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "出云天花",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {},
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "山城恋",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {
       "skin": [
         "illust_char021391_219.png"
       ]
     },
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "提尔",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {
       "skin": [
@@ -210,14 +210,14 @@
         "illust_char004192_227.png"
       ]
     },
-    "selectors": 4
+    "selectors": 2
   },
   {
     "character": "莉亚特里斯",
     "rows": {
       "skin": 16,
       "skill": 8,
-      "lobby": 8
+      "lobby": 4
     },
     "missing": {
       "skin": [
@@ -225,6 +225,6 @@
         "illust_char001297_229.png"
       ]
     },
-    "selectors": 4
+    "selectors": 2
   }
 ]
