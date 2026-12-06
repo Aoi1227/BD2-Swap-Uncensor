@@ -10,21 +10,30 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 
 final class PhoneCatalog {
+    static final class ResourceReadException extends IOException {
+        ResourceReadException(String detail) { super(detail); }
+        ResourceReadException(IOException cause) { super(cause.getMessage(), cause); }
+    }
+
     private final File directory;
-    private final File receipt;
     private final ShizukuLink link;
     private final DiagnosticLog diagnostics;
+    private String gameDirectory;
     final File current;
     final File next;
 
-    PhoneCatalog(File directory, ShizukuLink link, DiagnosticLog diagnostics) {
+    PhoneCatalog(File directory, ShizukuLink link, DiagnosticLog diagnostics, String gameDirectory) {
         this.directory = directory;
         this.link = link;
         this.diagnostics = diagnostics;
         current = new File(directory, "catalog-current.tmp");
         next = new File(directory, "catalog-next.tmp");
-        receipt = new File(directory, "last-install.txt");
+        this.gameDirectory = gameDirectory;
     }
+
+    String gameDirectory() { return gameDirectory; }
+    void setGameDirectory(String path) { gameDirectory = path; }
+    String[] findGameDirectories() throws Exception { return link.connect().findGameDirectories(); }
 
     void read() throws Exception { read(null); }
 
@@ -33,7 +42,8 @@ final class PhoneCatalog {
         ICatalogService service = link.connect();
         int mode = ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE | ParcelFileDescriptor.MODE_WRITE_ONLY;
         try (ParcelFileDescriptor file = ParcelFileDescriptor.open(current, mode)) {
-            check(service.readFile(bundlePath, file));
+            String detail = service.readFile(gameDirectory, bundlePath, file);
+            if (detail != null) throw new ResourceReadException(detail);
         }
         diagnostics.event("游戏文件读取完成");
     }
@@ -45,10 +55,11 @@ final class PhoneCatalog {
         File temporaryReceipt = new File(directory, "receipt.tmp");
         Files.write(temporaryReceipt.toPath(), (from + "\n" + to + "\n").getBytes(StandardCharsets.US_ASCII));
         replace(null, backup, next, from, to);
-        Files.move(temporaryReceipt.toPath(), receipt.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temporaryReceipt.toPath(), receipt().toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     boolean restore() throws Exception {
+        File receipt = receipt();
         if (!receipt.isFile()) throw new IOException("没有找到本应用写入前的备份。");
         String[] state = new String(Files.readAllBytes(receipt.toPath()), StandardCharsets.US_ASCII).trim().split("\n");
         if (state.length != 2) throw new IOException("备份记录损坏。");
@@ -64,6 +75,14 @@ final class PhoneCatalog {
 
     private File backup(String hash) { return new File(directory, "backup-" + hash + ".json"); }
 
+    private File receipt() {
+        String name = "last-install";
+        if (!GameDirectory.DEFAULT.equals(gameDirectory)) {
+            name += "-" + CatalogPatch.hash(gameDirectory.getBytes(StandardCharsets.UTF_8));
+        }
+        return new File(directory, name + ".txt");
+    }
+
     void replaceBundle(String bundlePath, String from, String to) throws Exception {
         File backup = backup(from);
         if (!backup.isFile()) Files.move(current.toPath(), backup.toPath());
@@ -76,7 +95,7 @@ final class PhoneCatalog {
         ICatalogService service = link.connect();
         try (ParcelFileDescriptor original = ParcelFileDescriptor.open(old, ParcelFileDescriptor.MODE_READ_ONLY);
              ParcelFileDescriptor updated = ParcelFileDescriptor.open(replacement, ParcelFileDescriptor.MODE_READ_ONLY)) {
-            check(service.replaceFile(bundlePath, original, updated, from, to));
+            check(service.replaceFile(gameDirectory, bundlePath, original, updated, from, to));
         }
         diagnostics.event("游戏文件写入完成");
     }

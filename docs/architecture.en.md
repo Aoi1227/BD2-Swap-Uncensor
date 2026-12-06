@@ -22,7 +22,7 @@ Close the game before writing. The Shizuku UserService accesses the supported ga
 
 ## Language and client compatibility
 
-The app locates the game files by package name (`com.neowizgames.game.browndust2`) and fixed resource paths. Costume swaps verify the resource catalog. Uncensor patches verify each downloaded source bundle individually. Neither the game's language nor the tool's interface language is part of these checks. The same tool APK works across in-game languages when the relevant files still match.
+The default data folder is `Android/data/com.neowizgames.game.browndust2/files`. You can select another `files` folder under a supported Android game data layout. The app uses the same paths relative to the selected folder. Costume swaps verify the resource catalog. Uncensor patches verify each downloaded source bundle individually. Neither the game's language nor the tool's interface language is part of these checks. The same tool APK works across in-game languages when the relevant files still match.
 
 The Google Play release for Android is the only distribution tested so far. Different distributions, game updates, and cache states can change the resource paths or contents. The files must pass verification even when the package name matches.
 

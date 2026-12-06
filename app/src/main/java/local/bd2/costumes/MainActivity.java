@@ -13,11 +13,14 @@ import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,6 +29,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,6 +38,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -60,7 +65,7 @@ public final class MainActivity extends Activity {
     private LinearLayout checklist, variantList, subTabs, selectionBar, actions;
     private ScrollView scroll;
     private Button restore, restoreAll, readStatus, applyButton, cancelButton, swapMode, variantMode;
-    private Button errorLog;
+    private Button errorLog, chooseDirectory;
     private Button languageButton;
     private int category = -1;
     private boolean variantTab;
@@ -119,6 +124,9 @@ public final class MainActivity extends Activity {
         status.setPadding(0, dp(6), 0, 0);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         device.addView(status);
+        chooseDirectory = actionButton(t("选择游戏目录", "Choose Game Folder"), this::browseGameDirectories);
+        chooseDirectory.setVisibility(View.GONE);
+        device.addView(chooseDirectory, new LinearLayout.LayoutParams(-1, -2));
         errorLog = actionButton(t("报错日志", "Error Log"), this::showErrorLog);
         device.addView(errorLog, new LinearLayout.LayoutParams(-1, -2));
         updateLogButton();
@@ -142,7 +150,8 @@ public final class MainActivity extends Activity {
                 // The source edition can be built with the catalog tools alone.
             }
             link = new ShizukuLink(this, diagnostics, language);
-            phone = new PhoneCatalog(getFilesDir(), link, diagnostics);
+            String path = getPreferences(MODE_PRIVATE).getString("gameDirectory", GameDirectory.DEFAULT);
+            phone = new PhoneCatalog(getFilesDir(), link, diagnostics, path);
         } catch (Exception failure) {
             status.setText(t("读取补丁失败：", "Could not load patches: ") + language.error(failure.getMessage()));
             diagnostics.start("初始化 App");
@@ -314,7 +323,7 @@ public final class MainActivity extends Activity {
         LinearLayout body = vertical();
         body.setPadding(dp(20), dp(6), dp(20), dp(10));
         TextView warning = label(t("修改游戏客户端资源可能违反游戏服务条款，游戏方可能限制登录或封停账号。请自行决定是否使用。\n\n", "Modifying game resources may violate the game's terms of service. The publisher may restrict or ban your account. Use at your discretion.\n\n")
-                + t("目前仅支持从 Google Play 下载的《棕色尘埃 2》游戏客户端。其他第三方应用商店或加速器下载的版本尚未验证。\n\n", "Only the Google Play build of Brown Dust 2 is supported. Builds from other app stores or game boosters have not been tested.\n\n")
+                + t("目前仅验证了从 Google Play 下载的《棕色尘埃 2》安卓客户端。其他第三方应用商店或加速器下载的版本尚未验证。\n\n", "The Google Play release of Brown Dust 2 for Android is the only distribution tested so far. Builds from other app stores or game boosters have not been tested.\n\n")
                 + t("本工具免费分享，请勿花钱购买。", "This tool is free. Please do not pay for it."), 15);
         body.addView(warning);
         TextView url = label(UpdateCheck.PROJECT, 13);
@@ -419,13 +428,119 @@ public final class MainActivity extends Activity {
         if (!variantsRead) readDevice();
     }
 
-    private void readDevice() {
+    private void readDevice() { readDevice(true); }
+
+    private void readDevice(boolean offerDirectory) {
         readAttempted = true;
         Operation read = variantTab ? this::showVariants : this::showState;
+        List<String> directories = new ArrayList<>();
         work(t("正在检查游戏文件…", "Checking game files\u2026"), () -> {
-            try { return read.run(); }
-            finally { deviceRead = true; }
+            try {
+                return read.run();
+            } catch (PhoneCatalog.ResourceReadException failure) {
+                if (offerDirectory) {
+                    try { directories.addAll(Arrays.asList(phone.findGameDirectories())); }
+                    catch (Exception unavailable) { diagnostics.failure("无法查找游戏目录", unavailable); }
+                }
+                throw failure;
+            } finally { deviceRead = true; }
+        }, failure -> {
+            if (offerDirectory && failure instanceof PhoneCatalog.ResourceReadException) showDirectoryPicker(directories);
         });
+    }
+
+    private void browseGameDirectories() {
+        List<String> directories = new ArrayList<>();
+        work(t("正在查找游戏目录…", "Looking for game folders\u2026"), () -> {
+            directories.addAll(Arrays.asList(phone.findGameDirectories()));
+            return t("请选择实际使用的游戏数据目录。", "Choose the folder used by your game installation.");
+        }, failure -> showDirectoryPicker(directories));
+    }
+
+    private void showDirectoryPicker(List<String> directories) {
+        String defaultPath = GameDirectory.DEFAULT.substring("/sdcard/".length());
+        LinearLayout content = vertical();
+        content.setPadding(dp(20), dp(8), dp(20), dp(8));
+        TextView instructions = label(t(
+                "请选择包含 com.unity.addressables 文件夹的游戏 files 目录。普通安装通常在：\n" + defaultPath
+                        + "\n如果游戏装在加速器里，选择其中游戏包名下的 files 文件夹。",
+                "Choose the game's files folder that contains com.unity.addressables. For a standard install, look under:\n"
+                        + defaultPath + "\nIf a game booster hosts the game, choose files under the game's package inside the booster."), 13);
+        instructions.setPadding(0, 0, 0, dp(10));
+        content.addView(instructions);
+
+        ScrollView body = new ScrollView(this);
+        body.addView(content);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(t("选择游戏目录", "Choose Game Folder"))
+                .setView(body)
+                .setNegativeButton(t("取消", "Cancel"), null)
+                .setPositiveButton(t("输入或粘贴路径", "Enter or Paste Path"), (sheet, which) -> showDirectoryInput())
+                .create();
+        if (directories.isEmpty()) {
+            content.addView(label(t("未找到可直接选择的目录。可以粘贴路径后重试。",
+                    "No folders were found. You can paste a path and retry."), 13));
+        }
+        for (String path : directories) {
+            Button choice = actionButton(path, () -> {
+                dialog.dismiss();
+                selectGameDirectory(path);
+            });
+            choice.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            choice.setPadding(dp(10), dp(6), dp(10), dp(6));
+            LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(-1, -2);
+            row.topMargin = dp(6);
+            content.addView(choice, row);
+        }
+        if (!GameDirectory.DEFAULT.equals(phone.gameDirectory()) && !directories.contains(GameDirectory.DEFAULT)) {
+            content.addView(actionButton(t("使用默认目录", "Use Default Folder"), () -> {
+                dialog.dismiss();
+                selectGameDirectory(GameDirectory.DEFAULT);
+            }), new LinearLayout.LayoutParams(-1, -2));
+        }
+        dialog.show();
+    }
+
+    private void showDirectoryInput() {
+        LinearLayout content = vertical();
+        content.setPadding(dp(20), dp(8), dp(20), dp(4));
+        content.addView(label(t("可粘贴游戏包名目录或其 files 子目录的完整路径。",
+                "Paste the path to the game's package folder or its files subfolder."), 13));
+        EditText path = new EditText(this);
+        path.setSingleLine(true);
+        path.setTextDirection(View.TEXT_DIRECTION_LTR);
+        path.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        path.setHint(GameDirectory.DEFAULT);
+        content.addView(path, new LinearLayout.LayoutParams(-1, -2));
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(t("输入游戏目录", "Enter Game Folder"))
+                .setView(content)
+                .setNegativeButton(t("取消", "Cancel"), null)
+                .setPositiveButton(t("重新读取", "Read Again"), null)
+                .create();
+        dialog.setOnShowListener(sheet -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            try {
+                String resolved = GameDirectory.parse(path.getText().toString()).path;
+                dialog.dismiss();
+                selectGameDirectory(resolved);
+            } catch (IOException invalid) {
+                path.setError(language.error(invalid.getMessage()));
+            }
+        }));
+        dialog.show();
+    }
+
+    private void selectGameDirectory(String path) {
+        String primary = Environment.getExternalStorageDirectory().getPath() + "/";
+        if (path.startsWith(primary)) path = "/sdcard/" + path.substring(primary.length());
+        if (!path.equals(phone.gameDirectory())) {
+            phone.setGameDirectory(path);
+            getPreferences(MODE_PRIVATE).edit().putString("gameDirectory", path).apply();
+            deviceRead = catalogRead = variantsRead = legacyLoaded = false;
+            for (TextView badge : badges) badge.setText("");
+            for (int i = 0; i < variants.size(); i++) variantChecks.get(i).setText(variantLabel(variants.get(i)));
+        }
+        readDevice(false);
     }
 
     private void countSelection() {
@@ -454,6 +569,8 @@ public final class MainActivity extends Activity {
         countSelection();
         restore.setEnabled(enabled && catalogRead);
         restoreAll.setEnabled(enabled && (catalogRead || variantsRead));
+        chooseDirectory.setVisibility(deviceRead ? View.VISIBLE : View.GONE);
+        chooseDirectory.setEnabled(enabled);
         updateLogButton();
     }
 
@@ -529,8 +646,11 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private String showVariants() {
+    private String showVariants() throws Exception {
+        variantsRead = false;
+        link.connect();
         int installed = 0, unknown = 0, readable = 0;
+        PhoneCatalog.ResourceReadException firstReadFailure = null;
         for (int i = 0; i < variants.size(); i++) {
             SkinVariant row = variants.get(i);
             try {
@@ -547,12 +667,16 @@ public final class MainActivity extends Activity {
                     diagnostics.failure("资源底包不匹配 · " + row.label, null);
                 }
             } catch (Exception error) {
+                if (firstReadFailure == null && error instanceof PhoneCatalog.ResourceReadException) {
+                    firstReadFailure = (PhoneCatalog.ResourceReadException) error;
+                }
                 unknown++;
                 diagnostics.failure("资源读取失败 · " + row.label, error);
                 variantStatus(i, t("读取失败", "Read failed"));
             }
         }
         variantsRead = readable != 0;
+        if (!variantsRead && firstReadFailure != null) throw firstReadFailure;
         return fmt("已安装 %d / %d 项。", "Installed: %d of %d.", installed, variants.size())
                 + (unknown == 0 ? "" : fmt(" 有 %d 项资源不可用或版本不符。",
                 " %d item(s) are unavailable or have a version mismatch.", unknown));
@@ -677,7 +801,9 @@ public final class MainActivity extends Activity {
         legacyLoaded = false;
         phone.read();
         byte[] catalog = Files.readAllBytes(phone.current.toPath());
-        CatalogMigration.State state = migration.inspect(catalog);
+        CatalogMigration.State state;
+        try { state = migration.inspect(catalog); }
+        catch (IOException mismatch) { throw new PhoneCatalog.ResourceReadException(mismatch); }
         boolean[] installed = migration.convert(catalog, state);
         legacyLoaded = state.rules != patch;
         catalogRead = true;
@@ -710,6 +836,10 @@ public final class MainActivity extends Activity {
     }
 
     private void work(String message, Operation operation) {
+        work(message, operation, failure -> {});
+    }
+
+    private void work(String message, Operation operation, Consumer<Exception> after) {
         if (running) return;
         diagnostics.start(message);
         try {
@@ -727,8 +857,10 @@ public final class MainActivity extends Activity {
         updateControls();
         new Thread(() -> {
             String result;
+            Exception failed = null;
             try { result = operation.run(); }
             catch (Exception failure) {
+                failed = failure;
                 diagnostics.failure("操作中断", failure);
                 result = language.error(failure.getMessage());
             }
@@ -740,11 +872,13 @@ public final class MainActivity extends Activity {
                 diagnostics.finish();
             }
             String text = result;
+            Exception failure = failed;
             runOnUiThread(() -> {
                 running = false;
                 if (isFinishing() || isDestroyed()) return;
                 status.setText(text == null ? t("操作失败。请检查设备权限。", "Operation failed. Check device permissions.") : text);
                 updateControls();
+                after.accept(failure);
             });
         }, "bd2-catalog").start();
     }

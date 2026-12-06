@@ -10,8 +10,6 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 
 public final class CatalogService extends ICatalogService.Stub {
-    private static final String GAME = "com.neowizgames.game.browndust2";
-    private static final File GAME_FILES = new File("/sdcard/Android/data/" + GAME + "/files");
     private static final long MAX_BYTES = 100_000_000;
     private final int owner;
 
@@ -21,21 +19,21 @@ public final class CatalogService extends ICatalogService.Stub {
         if (Binder.getCallingUid() != owner) throw new SecurityException("Unauthorized catalog request");
     }
 
-    private File resolve(String bundlePath) throws IOException {
-        if (bundlePath == null) return new File(GAME_FILES, "com.unity.addressables/catalog_alpha.json");
+    private File resolve(GameDirectory directory, String bundlePath) throws IOException {
+        if (bundlePath == null) return directory.resource(GameDirectory.CATALOG);
         if (!bundlePath.matches("[a-f0-9]{32}/[a-f0-9]{32}")) throw new IOException("缓存资源路径无效。");
-        File shared = new File(GAME_FILES, "UnityCache/Shared");
-        File target = new File(shared, bundlePath + "/__data");
-        if (!target.getCanonicalPath().startsWith(shared.getCanonicalPath() + File.separator)) {
-            throw new IOException("缓存资源路径无效。");
-        }
-        return target;
+        return directory.resource("UnityCache/Shared/" + bundlePath + "/__data");
     }
 
-    @Override public synchronized String readFile(String bundlePath, ParcelFileDescriptor destination) {
+    @Override public String[] findGameDirectories() {
+        authorize();
+        return GameDirectory.discover();
+    }
+
+    @Override public synchronized String readFile(String gameDirectory, String bundlePath, ParcelFileDescriptor destination) {
         authorize();
         try (FileOutputStream output = new ParcelFileDescriptor.AutoCloseOutputStream(destination)) {
-            File selected = resolve(bundlePath);
+            File selected = resolve(GameDirectory.parse(gameDirectory), bundlePath);
             if (!selected.isFile()) throw new IOException("找不到对应的游戏资源文件，请检查资源下载状态和版本。");
             if (selected.length() > MAX_BYTES) throw new IOException("资源文件大小超出支持范围。");
             try (FileInputStream input = new FileInputStream(selected)) {
@@ -47,12 +45,14 @@ public final class CatalogService extends ICatalogService.Stub {
         } catch (IOException error) { return error.getMessage(); }
     }
 
-    @Override public synchronized String replaceFile(String bundlePath, ParcelFileDescriptor before, ParcelFileDescriptor after,
+    @Override public synchronized String replaceFile(String gameDirectory, String bundlePath,
+                                                        ParcelFileDescriptor before, ParcelFileDescriptor after,
                                                         String fromHash, String toHash) {
         authorize();
         try (FileInputStream backup = new ParcelFileDescriptor.AutoCloseInputStream(before);
              FileInputStream replacement = new ParcelFileDescriptor.AutoCloseInputStream(after)) {
-            File selected = resolve(bundlePath);
+            GameDirectory directory = GameDirectory.parse(gameDirectory);
+            File selected = resolve(directory, bundlePath);
             long size = selected.length(), newSize = after.getStatSize();
             if (size <= 0 || size > MAX_BYTES || before.getStatSize() != size || newSize <= 0 || newSize > MAX_BYTES) {
                 throw new IOException("资源文件大小不匹配。");
@@ -61,7 +61,7 @@ public final class CatalogService extends ICatalogService.Stub {
                 throw new IOException("备份或替换索引校验失败。");
             }
             if (!PhoneCatalog.hash(selected).equals(fromHash)) throw new IOException("资源文件已有变化，请重试。");
-            requireGameClosed();
+            requireGameClosed(directory);
             try (RandomAccessFile target = new RandomAccessFile(selected, "rw")) {
                 try {
                     write(target, replacement, newSize);
@@ -95,10 +95,12 @@ public final class CatalogService extends ICatalogService.Stub {
         target.getFD().sync();
     }
 
-    private static void requireGameClosed() throws IOException {
+    private static void requireGameClosed(GameDirectory directory) throws IOException {
         try {
-            Process check = new ProcessBuilder("/system/bin/pidof", GAME).start();
-            if (check.waitFor() != 1) throw new IOException("请从系统设置强行停止游戏后重试。");
+            for (String name : directory.processes()) {
+                Process check = new ProcessBuilder("/system/bin/pidof", name).start();
+                if (check.waitFor() != 1) throw new IOException("请从系统设置强行停止游戏后重试。");
+            }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("检查游戏状态时被中断。", interrupted);

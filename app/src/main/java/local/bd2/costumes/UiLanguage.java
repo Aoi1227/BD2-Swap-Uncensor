@@ -30,6 +30,7 @@ final class UiLanguage {
             case "资源文件大小超出支持范围。": return "The resource file exceeds the supported size.";
             case "资源文件大小不匹配。": return "The resource file size does not match.";
             case "缓存资源路径无效。": return "Invalid resource cache path.";
+            case GameDirectory.INVALID: return "Select the game's data folder under Android/data.";
             case "备份或替换索引校验失败。": return "Backup or replacement verification failed.";
             case "资源文件已有变化，请重试。": return "The resource file changed. Please retry.";
             case "请从系统设置强行停止游戏后重试。": return "Force-stop the game in Android settings, then retry.";

@@ -46,7 +46,7 @@ final class ShizukuLink {
         this.diagnostics = diagnostics;
         this.language = language;
         serviceArgs = new Shizuku.UserServiceArgs(new ComponentName(context, CatalogService.class))
-                .processNameSuffix("catalog").version(3).daemon(false);
+                .processNameSuffix("catalog").version(4).daemon(false);
     }
 
     String authorizationMessage() {

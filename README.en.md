@@ -20,6 +20,8 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 3. Open a category and select the changes you want. For lobby CG, choose a clip for each available slot.
 4. Tap **Apply Selected** or **Install Selected Patches**. Open the game after verification finishes.
 
+If the app cannot read the game files, tap a detected folder in **Choose Game Folder** or paste its path. For a standard install, choose `Android/data/com.neowizgames.game.browndust2/files`, the `files` folder containing `com.unity.addressables`. The app checks the selected folder immediately.
+
 Use **Restore Selected** or **Restore Selected Resources** to undo individual changes. **Restore Game Resources** restores the changes managed by the app. The app asks before migrating swaps from older versions.
 
 The Google Play release of Brown Dust 2 for Android is the only distribution tested so far. You can use the same tool APK across in-game languages if the package name, resource paths, and file checks match. Builds from other app stores or game boosters have not been tested.
