@@ -18,7 +18,7 @@ final class ShareWatermark extends Drawable {
     ShareWatermark(float density, String sharing) {
         this.density = density;
         this.sharing = sharing;
-        paint.setColor(0xffb2ddd5);
+        paint.setColor(0xff8170aa);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
     }

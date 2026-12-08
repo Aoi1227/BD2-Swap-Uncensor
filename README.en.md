@@ -15,12 +15,14 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 
 ## Setup
 
-1. Download the required resources in Brown Dust 2. Close the game and start Shizuku.
+1. Download the required resources in Brown Dust 2 and set graphics quality to its highest setting. Close the game and start Shizuku.
 2. Open the app, accept the startup notice, and tap **Read Phone Status**. Grant Shizuku access when prompted.
 3. Open a category and select the changes you want. For lobby CG, choose a clip for each available slot.
 4. Tap **Apply Selected** or **Install Selected Patches**. Open the game after verification finishes.
 
 If the app cannot read the game files, tap a detected folder in **Choose Game Folder** or paste its path. For a standard install, choose `Android/data/com.neowizgames.game.browndust2/files`, the `files` folder containing `com.unity.addressables`. The app checks the selected folder immediately.
+
+If you run the game in NetEase UU, select **UU Space** in the same dialog. Let the game finish downloading resources inside UU before reading phone status. In Android settings, force-stop UU and the game before applying or restoring changes.
 
 Use **Restore Selected** or **Restore Selected Resources** to undo individual changes. **Restore Game Resources** restores the changes managed by the app. The app asks before migrating swaps from older versions.
 
@@ -28,7 +30,7 @@ The Google Play release of Brown Dust 2 for Android is the only distribution tes
 
 Tap **EN** or **中文** in the header to switch languages. The app remembers your choice. After you accept the startup notice, the app checks for updates in the background. You can also check manually from **Update**.
 
-For troubleshooting, tap **Error Log** and **Copy Log**. The report stays on your device and contains the latest failed operation, device model, Android and Shizuku versions, and connection details observed by the app.
+For troubleshooting, tap **Error Log** and **Copy Log**. You can switch between Chinese and English in the log window and copy the report in the selected language. The report stays on your device and includes the latest failed operation, device model, Android and Shizuku versions, and observed connection details.
 
 ## Uncensor coverage
 
@@ -70,7 +72,9 @@ For troubleshooting, tap **Error Log** and **Copy Log**. The report stays on you
 
 **Costume swaps** update selected entries in the local Unity Addressables catalog. The game loads the target visuals from resources already on the phone. For lobby CG, the looping animation and its thumbnail change together.
 
-**Uncensor patches** apply binary deltas to matching resource bundles. The app checks the resource hash, keeps a backup, and verifies the result after writing through Shizuku.
+**Uncensor patches** modify the display assets inside selected resource bundles. Some illustrations, skill animations, and interactions have alternate atlas parts or animations, sometimes identified by suffixes such as `_v2` and `_v3`. Each delta targets a specific Android base bundle and makes the relevant display entry use the prepared variant. The app checks the SHA-256 of the downloaded bundle, reconstructs the patched bundle in a temporary file, then writes it back to the same cache location through Shizuku. A reverse delta restores the supported base bundle. If a game update changes the base bundle, that entry is skipped until a compatible patch is available.
+
+The release APK includes the compressed deltas and their manifest. It relies on the Android resources downloaded by the game. The tool works on local artwork caches and the catalog. It does not call game APIs for accounts, combat, or progression.
 
 Game updates may require new patches. The app skips writes when the catalog or resource bundle fails verification. Modifying game resources may result in account restrictions or a ban.
 

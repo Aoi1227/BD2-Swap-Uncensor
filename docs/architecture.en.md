@@ -20,6 +20,16 @@ When the app reads the catalog, it recognizes the original or supported replacem
 
 Close the game before writing. The Shizuku UserService accesses the supported game resource paths. It checks the file against the SHA-256 recorded during the read, keeps a snapshot, and verifies the result after writing. The app can restore supported catalog edits. A game update that changes the catalog may require updated rules.
 
+## How uncensor patches work
+
+Uncensor patches are prepared per resource. Some illustrations, skill animations, and interactions include alternate atlas parts or animations, sometimes named with suffixes such as `_v2` and `_v3`. Patch preparation starts from a matching Android bundle and adjusts that resource's atlas mapping or the animation selected by the skeleton. The resulting target is an Android bundle. Some entries use the PC visuals as a reference. The choice is made during patch preparation, and the app applies the prepared delta for each selected resource.
+
+1. **Locate and identify the bundle.** `variants.json` records the cache location, before-and-after SHA-256 values, and forward and reverse delta files. The app reads `UnityCache/Shared/.../__data` under the selected game folder through Shizuku. It identifies supported base bundles, bundles already patched, known older patches that can be migrated, and incompatible versions.
+2. **Reconstruct the bundle.** `BundleDelta` decompresses the GZIP instruction stream and uses instructions to apply byte differences to the base or insert new bytes, producing a temporary file. Its SHA-256 must match the target. For a supported older patch, the app can first reconstruct and verify the expected base before applying the current delta.
+3. **Write or restore.** The app keeps a local snapshot of the file before writing. The Shizuku service checks the game file again, writes to the same cache location, and verifies the result. If writing or verification fails, it attempts to roll back from the snapshot. Manual restoration uses the reverse delta and requires a matching output hash. Missing or incompatible bundles are skipped individually. A game update or a cache download can replace a previously patched bundle.
+
+The app works with local artwork resources and the catalog. It makes no direct calls to game APIs for account, combat, or progression data. The publisher controls how the game client checks its local resources.
+
 ## Language and client compatibility
 
 The default data folder is `Android/data/com.neowizgames.game.browndust2/files`. You can select another `files` folder under a supported Android game data layout. The app uses the same paths relative to the selected folder. Costume swaps verify the resource catalog. Uncensor patches verify each downloaded source bundle individually. Neither the game's language nor the tool's interface language is part of these checks. The same tool APK works across in-game languages when the relevant files still match.

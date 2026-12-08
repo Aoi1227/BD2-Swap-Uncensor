@@ -22,7 +22,11 @@ final class UiLanguage {
     }
 
     String error(String message) {
-        if (!english || message == null) return message;
+        return english ? translateError(message) : message;
+    }
+
+    static String translateError(String message) {
+        if (message == null) return null;
         switch (message) {
             case "游戏资源索引大小不匹配，请使用与补丁对应的资源版本。": return "The catalog size does not match. Use the game resource version supported by this patch.";
             case "资源索引版本不匹配，或含有其他方式改过的条目。没有写入文件。": return "The catalog version is unsupported or contains other changes. No files were written.";
@@ -34,6 +38,8 @@ final class UiLanguage {
             case "备份或替换索引校验失败。": return "Backup or replacement verification failed.";
             case "资源文件已有变化，请重试。": return "The resource file changed. Please retry.";
             case "请从系统设置强行停止游戏后重试。": return "Force-stop the game in Android settings, then retry.";
+            case "请从系统设置强行停止网易 UU 和游戏后重试。": return "Force-stop NetEase UU and the game in Android settings, then retry.";
+            case "无法确认网易 UU 和游戏已停止。": return "Could not confirm that NetEase UU and the game have stopped.";
             case "检查游戏状态时被中断。": return "The game status check was interrupted.";
             case "写入和自动恢复失败，原始备份仍保存在应用内。": return "The write and automatic recovery failed. The original backup is still stored in the app.";
             case "写入失败，已恢复本次操作前的索引。": return "The write failed. The previous catalog was restored.";

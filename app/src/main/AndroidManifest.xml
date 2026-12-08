@@ -4,7 +4,7 @@
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
-    <application android:label="BD2 Swap &amp; Uncensor" android:icon="@drawable/ic_launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+    <application android:label="BD2 Swap &amp; Uncensor" android:icon="@drawable/ic_launcher" android:allowBackup="false" android:theme="@style/AppTheme" android:usesCleartextTraffic="false">
         <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true" />
         <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="local.bd2.costumes.shizuku"
             android:multiprocess="false" android:enabled="true" android:exported="true"

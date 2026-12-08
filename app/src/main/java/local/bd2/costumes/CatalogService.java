@@ -3,11 +3,14 @@ package local.bd2.costumes;
 import android.content.Context;
 import android.os.Binder;
 import android.os.ParcelFileDescriptor;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 
 public final class CatalogService extends ICatalogService.Stub {
     private static final long MAX_BYTES = 100_000_000;
@@ -97,6 +100,10 @@ public final class CatalogService extends ICatalogService.Stub {
 
     private static void requireGameClosed(GameDirectory directory) throws IOException {
         try {
+            if (GameDirectory.isUuPath(directory.path)) {
+                requireUuClosed(directory.processes());
+                return;
+            }
             for (String name : directory.processes()) {
                 Process check = new ProcessBuilder("/system/bin/pidof", name).start();
                 if (check.waitFor() != 1) throw new IOException("请从系统设置强行停止游戏后重试。");
@@ -104,6 +111,23 @@ public final class CatalogService extends ICatalogService.Stub {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("检查游戏状态时被中断。", interrupted);
+        }
+    }
+
+    private static void requireUuClosed(String[] names) throws IOException, InterruptedException {
+        Process check = new ProcessBuilder("/system/bin/ps", "-A", "-o", "ARGS").redirectErrorStream(true).start();
+        try (BufferedReader processes = new BufferedReader(new InputStreamReader(check.getInputStream(), StandardCharsets.UTF_8))) {
+            for (String line; (line = processes.readLine()) != null;) {
+                String process = line.trim().split("\\s+", 2)[0];
+                for (String name : names) {
+                    if (process.equals(name) || process.startsWith(name + ":")) {
+                        throw new IOException("请从系统设置强行停止网易 UU 和游戏后重试。");
+                    }
+                }
+            }
+            if (check.waitFor() != 0) throw new IOException("无法确认网易 UU 和游戏已停止。");
+        } finally {
+            check.destroy();
         }
     }
 
