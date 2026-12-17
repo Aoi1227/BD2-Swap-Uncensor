@@ -86,6 +86,7 @@ public final class MainActivity extends Activity {
     private Button errorLog, chooseDirectory;
     private Button languageButton;
     private int category = -1;
+    private int availableGroups;
     private boolean variantTab;
     private boolean running;
     private boolean catalogRead, variantsRead;
@@ -201,7 +202,8 @@ public final class MainActivity extends Activity {
             if (language.english) englishGroups = english.getJSONObject("groups");
             englishVariants = english.getJSONObject("variants");
             patch = new CatalogPatch(readAsset("groups.json"));
-            migration = new CatalogMigration(patch, new CatalogPatch(readAsset("groups-2.0.2.json")),
+            migration = new CatalogMigration(patch, new CatalogPatch(readAsset("groups-2.0.13.json")),
+                    new CatalogPatch(readAsset("groups-2.0.2.json")),
                     new CatalogPatch(readAsset("legacy-groups.json")));
             try {
                 JSONArray list = new JSONArray(readAsset("variants.json"));
@@ -350,6 +352,7 @@ public final class MainActivity extends Activity {
         state.putBoolean("readIssue", readIssue);
         state.putBoolean("deviceRead", deviceRead);
         state.putBoolean("catalogRead", catalogRead);
+        state.putInt("availableGroups", availableGroups);
         state.putBoolean("variantsRead", variantsRead);
         state.putBoolean("legacyLoaded", legacyLoaded);
         state.putInt("category", category);
@@ -377,6 +380,7 @@ public final class MainActivity extends Activity {
         }
         deviceRead = state.getBoolean("deviceRead");
         catalogRead = state.getBoolean("catalogRead");
+        availableGroups = state.getInt("availableGroups");
         variantsRead = state.getBoolean("variantsRead");
         legacyLoaded = state.getBoolean("legacyLoaded");
         int[] rows = state.getIntArray("catalogRows");
@@ -532,9 +536,7 @@ public final class MainActivity extends Activity {
                 listStatus.setText(t("本类资源未校验通过，请读取手机状态。", "These resources are not verified. Read your phone status."));
             }
         }
-        for (int i = 0; i < cards.size(); i++) {
-            cards.get(i).setVisibility(swapping && inCategory(i) ? View.VISIBLE : View.GONE);
-        }
+        refreshSwapCards();
         scroll.scrollTo(0, 0);
         updateControls();
     }
@@ -679,6 +681,8 @@ public final class MainActivity extends Activity {
             phone.setGameDirectory(path);
             getPreferences(MODE_PRIVATE).edit().putString("gameDirectory", path).apply();
             deviceRead = catalogRead = variantsRead = legacyLoaded = false;
+            availableGroups = 0;
+            refreshSwapCards();
             for (TextView badge : badges) badge.setText("");
             for (int i = 0; i < variants.size(); i++) variantChecks.get(i).setText(variantLabel(variants.get(i)));
         }
@@ -699,7 +703,17 @@ public final class MainActivity extends Activity {
     }
 
     private boolean inCategory(int index) {
-        return category >= 0 && patch.groups.get(index).category.equals(SECTIONS[category]);
+        return index < availableGroups && category >= 0 && patch.groups.get(index).category.equals(SECTIONS[category]);
+    }
+
+    private void refreshSwapCards() {
+        for (int i = 0; i < cards.size(); i++) {
+            cards.get(i).setVisibility(!variantTab && inCategory(i) ? View.VISIBLE : View.GONE);
+            if (i >= availableGroups) {
+                checks.get(i).setChecked(false);
+                badges.get(i).setText("");
+            }
+        }
     }
 
     private void updateControls() {
@@ -754,6 +768,7 @@ public final class MainActivity extends Activity {
             if (selected[i]) count++;
         }
         if (count == 0) { setStatus(t("请先勾选至少一组服装。", "Select at least one costume pair.")); return; }
+        int expectedGroups = availableGroups;
         int[][] wanted = new int[checks.size()][];
         for (int i = 0; i < wanted.length; i++) {
             List<Spinner> selectors = cgSelectors.get(i);
@@ -765,25 +780,31 @@ public final class MainActivity extends Activity {
             byte[] catalog = Files.readAllBytes(phone.current.toPath());
             String from = CatalogPatch.hash(catalog);
             CatalogMigration.State state = migration.inspect(catalog);
-            boolean migrated = state.rules != patch;
+            boolean migrated = state.needsMigration();
+            CatalogPatch rules = state.target;
+            if (rules.groups.size() != expectedGroups) {
+                catalogRead = false;
+                throw new IOException(t("游戏资源索引已更新，请重新读取手机状态。",
+                        "The game catalog changed. Read phone status again."));
+            }
             if (migrated && !allowMigration) {
                 throw new java.io.IOException(t("检测到旧版对调，请重新读取手机状态后确认迁移。", "Legacy swaps detected. Read your phone status again to confirm migration."));
             }
             boolean[] installed = migration.convert(catalog, state);
             int changed = 0;
-            for (int i = 0; i < selected.length; i++) {
+            for (int i = 0; i < installed.length; i++) {
                 if (!selected[i]) continue;
-                boolean changeSegment = swap && !Arrays.equals(wanted[i], patch.cgChoices(catalog, i));
+                boolean changeSegment = swap && !Arrays.equals(wanted[i], rules.cgChoices(catalog, i));
                 if (installed[i] == swap && !changeSegment) continue;
-                patch.setGroup(catalog, i, swap, wanted[i]);
+                rules.setGroup(catalog, i, swap, wanted[i]);
                 changed++;
             }
-            if (changed == 0 && !migrated) { updateLabels(installed, catalog, false); return t("所选资源已经是目标状态。", "The selected resources are already in the requested state."); }
-            boolean[] result = patch.inspect(catalog);
+            if (changed == 0 && !migrated) { updateLabels(rules, installed, catalog, false); return t("所选资源已经是目标状态。", "The selected resources are already in the requested state."); }
+            boolean[] result = rules.inspect(catalog);
             Files.write(phone.next.toPath(), catalog);
             phone.apply(from, CatalogPatch.hash(catalog));
             legacyLoaded = false;
-            updateLabels(result, catalog, migrated);
+            updateLabels(rules, result, catalog, migrated);
             return (migrated ? t("旧版对调已迁移。", "Legacy swaps migrated. ") : "")
                     + (swap ? fmt("已替换 %d 项，校验通过。", "Swapped and verified %d item(s).", changed)
                     : fmt("已恢复 %d 项，校验通过。", "Restored and verified %d item(s).", changed));
@@ -909,14 +930,14 @@ public final class MainActivity extends Activity {
             CatalogMigration.State state = migration.inspect(catalog);
             String from = CatalogPatch.hash(catalog);
             int restored = state.restore(catalog);
-            boolean[] result = patch.inspect(catalog);
+            boolean[] result = state.target.inspect(catalog);
             if (restored != 0) {
                 Files.write(phone.next.toPath(), catalog);
                 phone.apply(from, CatalogPatch.hash(catalog));
             }
             catalogRead = true;
             legacyLoaded = false;
-            updateLabels(result, catalog, true);
+            updateLabels(state.target, result, catalog, true);
             catalogResult = fmt("已恢复 %d 项索引替换", "Restored %d catalog change(s)", restored);
         } catch (Exception failure) {
             diagnostics.failure("恢复游戏资源索引失败", failure);
@@ -949,9 +970,9 @@ public final class MainActivity extends Activity {
         try { state = migration.inspect(catalog); }
         catch (IOException mismatch) { throw new PhoneCatalog.ResourceReadException(mismatch); }
         boolean[] installed = migration.convert(catalog, state);
-        legacyLoaded = state.rules != patch;
+        legacyLoaded = state.needsMigration();
         catalogRead = true;
-        updateLabels(installed, catalog, true);
+        updateLabels(state.target, installed, catalog, true);
         int count = 0;
         for (boolean active : installed) if (active) count++;
         return legacyLoaded ? t("检测到旧版对调。应用时可以迁移，也可以一键恢复。", "Legacy swaps detected. You can migrate when applying changes or restore all game resources.")
@@ -967,11 +988,13 @@ public final class MainActivity extends Activity {
         return restored ? t("已恢复到上一次写入前的状态，手机文件校验通过。", "Restored the previous state and verified the game files.") : t("索引已经处于备份状态。", "The catalog already matches the backup.");
     }
 
-    private void updateLabels(boolean[] state, byte[] catalog, boolean syncChoice) {
+    private void updateLabels(CatalogPatch rules, boolean[] state, byte[] catalog, boolean syncChoice) {
         int[][] cg = new int[state.length][];
-        for (int i = 0; i < state.length; i++) cg[i] = patch.cgChoices(catalog, i);
+        for (int i = 0; i < state.length; i++) cg[i] = rules.cgChoices(catalog, i);
         boolean old = legacyLoaded;
         runOnUiThread(() -> {
+            availableGroups = state.length;
+            refreshSwapCards();
             for (int i = 0; i < state.length; i++) {
                 badges.get(i).setText(state[i] ? swapBadge(old) : "");
                 if (syncChoice) for (int j = 0; j < cg[i].length; j++) cgSelectors.get(i).get(j).setSelection(cg[i][j]);
@@ -1422,7 +1445,6 @@ public final class MainActivity extends Activity {
 
     private String variantLabel(SkinVariant variant) {
         return variantName(variant)
-                + (variant.label.startsWith("斐杰·圣诞") ? t("  · 游戏内暂未出", " · Not yet released in-game") : "")
                 + (!variant.pristine ? t("  · 需此前底包", " · Requires the earlier base resource") : "");
     }
 

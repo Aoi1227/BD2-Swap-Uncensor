@@ -18,7 +18,9 @@
     "021291": ["Tenka Izumo", "Ame-no-Mitori", "Special Date"],
     "021391": ["Ren Yamashiro", "Lord of the Cosmos", "Role Reversal"],
     "004192": ["Tyr", "Innocent Bunny", "Clumsy Wuff"],
-    "001297": ["Liatris", "Maid Name R", "Sweet Temptation"]
+    "001297": ["Liatris", "Maid Name R", "Sweet Temptation"],
+    "068092": ["Valze", "Dominant Santa", "Ace Hunter"],
+    "004292": ["Palette", "Miracle Violet", "Miracle Present"]
   },
   "variants": {
     "神圣悠丝缇亚·纯白圣诞": "Sacred Justia · Pure Santa",
@@ -27,6 +29,9 @@
     "尤里·永远的吉祥物": "Yuri · Forever Mascot",
     "杰尼斯·神秘面纱兔女郎": "Zenith · Stranger Bunny",
     "奥利维耶·魔法冬日": "Olivier · Magical Winter",
-    "斐杰·圣诞": "Valze · Santa"
+    "斐杰·禁忌圣诞": "Valze · Dominant Santa",
+    "斐杰·王牌猎人": "Valze · Ace Hunter",
+    "帕莱特·奇迹馈赠": "Palette · Miracle Present",
+    "艾尼尔·夜色流影兔女郎": "Eleaneer · Shadow Bunny"
   }
 }

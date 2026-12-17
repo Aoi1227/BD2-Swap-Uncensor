@@ -10,8 +10,12 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 
 | Mode | Coverage |
 | --- | --- |
-| **Costume Swap** | 19 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
-| **Uncensor** | 16 resource patches across 7 characters, including selected illustrations, skill animations, and interactions. |
+| **Costume Swap** | 21 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
+| **Uncensor** | 21 resource patches across 9 characters, including selected illustrations, skill animations, and interactions. |
+
+**v2.0.15 supports the December 17 resource update for game version 2.41.12.** Valze and Palette each have two lobby slots. Pick clip 1 or 2 independently for each slot. The previous game catalog still supports the original 19 pairs.
+
+The illustration patches for Valze, Mamonir, Luvencia, and Sacred Justia now use updated base bundles. Read phone status again after updating. Select the patches you want that show **Ready to install**. You can leave installed patches in place.
 
 ## Setup
 
@@ -34,13 +38,18 @@ For troubleshooting, tap **Error Log** and **Copy Log**. You can switch between 
 
 ## Uncensor coverage
 
+Interaction 1 and 2 identify separate resource bundles. Their numbers are independent of in-game interaction stages.
+
 | Character | Costume | Resources |
 | --- | --- | --- |
+| Eleaneer | Shadow Bunny | Interactions 1 and 2 |
 | Luvencia | Override Santa | Interactions 1 and 2, skill animation, illustration |
 | Mamonir | Miracle Santa | Skill animation, illustration |
 | Olivier | Magical Winter | Skill animation, illustration |
+| Palette | Miracle Present | Skill animation |
 | Sacred Justia | Pure Santa | Skill animation, illustration |
-| Valze | Santa | Illustration, marked as not yet released in-game |
+| Valze | Ace Hunter | Skill animation |
+| Valze | Dominant Santa | Skill animation, illustration |
 | Yuri | Forever Mascot | Interaction, skill animation |
 | Zenith | Stranger Bunny | Interaction, skill animation, illustration |
 
@@ -67,6 +76,10 @@ For troubleshooting, tap **Error Log** and **Copy Log**. You can switch between 
 | Ren Yamashiro | Lord of the Cosmos | Role Reversal |
 | Tyr | Innocent Bunny | Clumsy Wuff |
 | Liatris | Maid Name R | Sweet Temptation |
+| Valze | Dominant Santa | Ace Hunter |
+| Palette | Miracle Violet | Miracle Present |
+
+Both new pairs support animated illustrations. Dominant Santa Valze and Miracle Present Palette each have a standalone full-body image with no equivalent in the paired costume. Screens that use these images keep the original artwork.
 
 ## How it works
 
@@ -83,3 +96,5 @@ Game updates may require new patches. The app skips writes when the catalog or r
 ## Build
 
 Use JDK 17, Android SDK Platform 34, Gradle 8.9, and the Shizuku API. Open the project in Android Studio or run `gradle :app:assembleDebug`. To include local resource patches, place `variants.json` and its referenced `variants/*.gz` under `app/local-assets/`. Android requires matching signing certificates for in-place updates. [Shizuku API](https://github.com/RikkaApps/Shizuku-API)
+
+Official APKs retain the same signing certificate. See [Release signing](docs/release-signing.md#release-signing) for the fingerprint, Android requirements, and verification procedure.

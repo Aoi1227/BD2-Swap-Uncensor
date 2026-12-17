@@ -7,13 +7,16 @@ import java.util.Map;
 
 final class CatalogMigration {
     static final class State {
-        final CatalogPatch rules;
+        final CatalogPatch rules, target;
         final boolean[] active;
 
-        State(CatalogPatch rules, boolean[] active) {
+        State(CatalogPatch rules, CatalogPatch target, byte[] catalog) throws IOException {
             this.rules = rules;
-            this.active = active;
+            this.target = target;
+            this.active = rules.inspect(catalog);
         }
+
+        boolean needsMigration() { return rules != target; }
 
         int restore(byte[] catalog) {
             int count = 0;
@@ -27,27 +30,31 @@ final class CatalogMigration {
         }
     }
 
-    private final CatalogPatch current, twoWay, legacy;
+    private final CatalogPatch latest, previous, twoWay, legacy;
 
-    CatalogMigration(CatalogPatch current, CatalogPatch twoWay, CatalogPatch legacy) {
-        this.current = current;
+    CatalogMigration(CatalogPatch latest, CatalogPatch previous, CatalogPatch twoWay, CatalogPatch legacy) {
+        this.latest = latest;
+        this.previous = previous;
         this.twoWay = twoWay;
         this.legacy = legacy;
     }
 
     State inspect(byte[] catalog) throws IOException {
-        try { return new State(current, current.inspect(catalog)); }
+        // Migrate only within the same game catalog. Offsets differ between game updates.
+        if (catalog.length != previous.size) return new State(latest, latest, catalog);
+        try { return new State(previous, previous, catalog); }
         catch (IOException mismatch) {
-            try { return new State(twoWay, twoWay.inspect(catalog)); }
+            try { return new State(twoWay, previous, catalog); }
             catch (IOException notTwoWay) {
-                try { return new State(legacy, legacy.inspect(catalog)); }
+                try { return new State(legacy, previous, catalog); }
                 catch (IOException notLegacy) { throw mismatch; }
             }
         }
     }
 
     boolean[] convert(byte[] catalog, State source) throws IOException {
-        if (source.rules == current) return source.active;
+        if (!source.needsMigration()) return source.active;
+        CatalogPatch current = source.target;
         Map<String, int[]> active = new HashMap<>();
         for (int i = 0; i < source.active.length; i++) {
             if (!source.active[i]) continue;

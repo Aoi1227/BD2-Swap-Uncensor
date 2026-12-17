@@ -16,11 +16,15 @@ Each feature for a costume pair has its own set of reversible byte edits. The lo
 
 ## Verification, writing, and restoration
 
+v2.0.15 includes separate swap rules for the December 17 catalog and its predecessor. File size selects candidate rules. The full catalog must pass verification before any edit. Legacy swaps migrate only within their original catalog. The app never copies old catalog offsets into a newer game catalog. Uncensor patches match each resource bundle independently by path and hash.
+
 When the app reads the catalog, it recognizes the original or supported replacement value for each record. It then verifies the SHA-256 of the full catalog with those records treated as their original values. Current and legacy rules have separate checks. A migration reverses edits made by the older rules before applying the current rules to active costume groups. Migration from 2.0.2 keeps lobby clips selected for the base costume and reverses changes to the replacement costume's own slots. The initial read performs no writes, and migration requires confirmation in the app.
 
 Close the game before writing. The Shizuku UserService accesses the supported game resource paths. It checks the file against the SHA-256 recorded during the read, keeps a snapshot, and verifies the result after writing. The app can restore supported catalog edits. A game update that changes the catalog may require updated rules.
 
 ## How uncensor patches work
+
+For the nine patches added or rebuilt in v2.0.15, the Android and standalone PC bundles have matching atlas descriptions and skeleton data. Each patch keeps the original animation name and substitutes the corresponding `_v3` animation data from the same skeleton. Other bundle objects remain unchanged. Different animation variants can share textures. Interaction patches affect existing animations only and do not unlock interactions or edit progress.
 
 Uncensor patches are prepared per resource. Some illustrations, skill animations, and interactions include alternate atlas parts or animations, sometimes named with suffixes such as `_v2` and `_v3`. Patch preparation starts from a matching Android bundle and adjusts that resource's atlas mapping or the animation selected by the skeleton. The resulting target is an Android bundle. Some entries use the PC visuals as a reference. The choice is made during patch preparation, and the app applies the prepared delta for each selected resource.
 

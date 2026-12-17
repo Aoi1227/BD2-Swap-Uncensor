@@ -226,5 +226,33 @@
       ]
     },
     "selectors": 2
+  },
+  {
+    "character": "斐杰",
+    "rows": {
+      "skin": 18,
+      "skill": 24,
+      "lobby": 8
+    },
+    "missing": {
+      "skin": [
+        "illust_char068002_236.png"
+      ]
+    },
+    "selectors": 2
+  },
+  {
+    "character": "帕莱特",
+    "rows": {
+      "skin": 16,
+      "skill": 16,
+      "lobby": 4
+    },
+    "missing": {
+      "skin": [
+        "illust_char004292_235.png"
+      ]
+    },
+    "selectors": 2
   }
 ]
