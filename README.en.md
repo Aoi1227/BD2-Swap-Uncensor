@@ -13,9 +13,9 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 | **Costume Swap** | 21 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
 | **Uncensor** | 21 resource patches across 9 characters, including selected illustrations, skill animations, and interactions. |
 
-**v2.0.15 supports the December 17 resource update for game version 2.41.12.** Valze and Palette each have two lobby slots. Pick clip 1 or 2 independently for each slot. The previous game catalog still supports the original 19 pairs.
+**v2.0.17 supports the December 17 evening hotfix for Brown Dust 2 v2.41.12.** Both December 17 catalogs support 21 costume pairs. The earlier compatible catalog retains the original 19 pairs.
 
-The illustration patches for Valze, Mamonir, Luvencia, and Sacred Justia now use updated base bundles. Read phone status again after updating. Select the patches you want that show **Ready to install**. You can leave installed patches in place.
+We rebuilt the interaction patch for Stranger Bunny Zenith and the skill animation patch for Miracle Present Palette. If the game update restored either resource to its original state, reapply the patch you want under **Uncensor**. Leave entries marked **Installed** in place.
 
 ## Setup
 

@@ -30,10 +30,12 @@ final class CatalogMigration {
         }
     }
 
-    private final CatalogPatch latest, previous, twoWay, legacy;
+    private final CatalogPatch latest, beforeHotfix, previous, twoWay, legacy;
 
-    CatalogMigration(CatalogPatch latest, CatalogPatch previous, CatalogPatch twoWay, CatalogPatch legacy) {
+    CatalogMigration(CatalogPatch latest, CatalogPatch beforeHotfix, CatalogPatch previous,
+                     CatalogPatch twoWay, CatalogPatch legacy) {
         this.latest = latest;
+        this.beforeHotfix = beforeHotfix;
         this.previous = previous;
         this.twoWay = twoWay;
         this.legacy = legacy;
@@ -41,7 +43,14 @@ final class CatalogMigration {
 
     State inspect(byte[] catalog) throws IOException {
         // Migrate only within the same game catalog. Offsets differ between game updates.
-        if (catalog.length != previous.size) return new State(latest, latest, catalog);
+        if (catalog.length != previous.size) {
+            // Both December 17 catalogs have the same size. Validate the entire normalized hash.
+            try { return new State(latest, latest, catalog); }
+            catch (IOException mismatch) {
+                if (catalog.length != beforeHotfix.size) throw mismatch;
+                return new State(beforeHotfix, beforeHotfix, catalog);
+            }
+        }
         try { return new State(previous, previous, catalog); }
         catch (IOException mismatch) {
             try { return new State(twoWay, previous, catalog); }

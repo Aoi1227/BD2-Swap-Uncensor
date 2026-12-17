@@ -190,6 +190,7 @@ public final class MainActivity extends Activity {
         sharingLabel.setTextColor(MUTED);
         sharingLabel.setGravity(Gravity.CENTER);
         addBlock(home, sharingLabel, 11, 0);
+        addBlock(home, authorNote(), 12, 0);
 
         swapMode.setEnabled(false);
         variantMode.setEnabled(false);
@@ -202,7 +203,8 @@ public final class MainActivity extends Activity {
             if (language.english) englishGroups = english.getJSONObject("groups");
             englishVariants = english.getJSONObject("variants");
             patch = new CatalogPatch(readAsset("groups.json"));
-            migration = new CatalogMigration(patch, new CatalogPatch(readAsset("groups-2.0.13.json")),
+            migration = new CatalogMigration(patch, new CatalogPatch(readAsset("groups-2.0.15.json")),
+                    new CatalogPatch(readAsset("groups-2.0.13.json")),
                     new CatalogPatch(readAsset("groups-2.0.2.json")),
                     new CatalogPatch(readAsset("legacy-groups.json")));
             try {
@@ -1174,6 +1176,36 @@ public final class MainActivity extends Activity {
         button.setMinHeight(dp(44));
         button.setMinimumHeight(dp(44));
         return button;
+    }
+
+    private LinearLayout authorNote() {
+        LinearLayout note = vertical();
+        note.setBackground(panel(SURFACE, 20));
+        note.setPadding(dp(16), dp(14), dp(16), dp(14));
+        TextView heading = title(t("作者的话", "A Note from the Author"), 15);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        addBlock(note, heading, 0, 1);
+
+        String[] paragraphs = {
+                t("制作这款 App 的初衷，是希望手机端的玩家也能拥有和 PC 端一样的游戏体验。",
+                        "I made this app so mobile players could enjoy the same experience as PC players."),
+                t("皮肤替换功能最初只是为了方便我自己提前欣赏大厅 CG，看看实际效果，再决定是否值得入手。我自己也购买了不少转盘皮肤，深知每一份喜爱都值得尊重。",
+                        "I originally built Costume Swap to preview lobby CG in the game before deciding whether to buy a skin. I’ve bought quite a few skins from the prize wheel myself, and I respect what those skins mean to other players."),
+                t("希望大家在享受这款工具带来的便利时，也能尊重那些付费购买皮肤的玩家，请不要在他们面前炫耀替换效果。",
+                        "Please be considerate of players who paid for their skins. Enjoy the tool, but please don’t show off your swaps to them.")
+        };
+        for (String paragraph : paragraphs) {
+            TextView body = label(paragraph, 13);
+            body.setTextColor(MUTED);
+            body.setLineSpacing(dp(3), 1f);
+            addBlock(note, body, 8, 0);
+        }
+        TextView closing = title(t("自己喜欢，自己欣赏，彼此尊重。感谢理解与支持。",
+                "Enjoy the skins you love and respect each other. Thank you for your understanding and support."), 13);
+        closing.setTextColor(ACCENT);
+        closing.setLineSpacing(dp(2), 1f);
+        addBlock(note, closing, 11, 0);
+        return note;
     }
 
     private void addBlock(LinearLayout parent, View child, int top, int bottom) {
