@@ -43,6 +43,8 @@ final class DiagnosticReport {
             {"请求读取游戏资源索引", "Requesting the game resource catalog"},
             {"请求读取资源版本清单", "Requesting the bundle version list"},
             {"版本清单不可用，逐项校验文件", "Version list unavailable. Checking each file individually."},
+            {"文件与游戏清单 MD5 一致", "File MD5 matches the game manifest"},
+            {"文件与游戏清单 MD5 不同", "File MD5 differs from the game manifest"},
             {"请求读取游戏资源包", "Requesting a game resource bundle"},
             {"游戏文件读取完成", "Finished reading the game file"},
             {"请求写入游戏资源索引", "Writing the game resource catalog"},
@@ -50,10 +52,22 @@ final class DiagnosticReport {
             {"游戏文件写入完成", "Finished writing the game file"}
     };
     private static final String[][] RESOURCE_PREFIXES = {
+            {"官方原版，差分待适配 · ", "Original resource, patch pending · "},
             {"底包已更新 · ", "Updated game bundle · "},
             {"资源底包不匹配 · ", "Base resource mismatch · "},
             {"资源读取失败 · ", "Could not read resource · "},
             {"资源处理失败 · ", "Could not process resource · "}
+    };
+    private static final String[][] FIELD_PREFIXES = {
+            {"游戏资源版本 ", "Game resource version "},
+            {"实际字节数 ", "Actual bytes "},
+            {"清单字节数 ", "Manifest bytes "},
+            {"实际 SHA-256 ", "Actual SHA-256 "},
+            {"预期底包 SHA-256 ", "Expected base SHA-256 "},
+            {"预期已安装 SHA-256 ", "Expected patched SHA-256 "},
+            {"实际 MD5 ", "Actual MD5 "},
+            {"游戏清单 MD5 ", "Game manifest MD5 "},
+            {"补丁底包 MD5 ", "Patch base MD5 "}
     };
     private static final Pattern SERVER = Pattern.compile("Shizuku 服务 API (\\d+) · 补丁 (\\d+) · 模式 (Root|ADB shell|未知)");
     private static final Pattern USER_SERVICE = Pattern.compile("子服务不可用 · 收到连接信号 (true|false) · 已取得子服务接口 (true|false)");
@@ -98,6 +112,9 @@ final class DiagnosticReport {
         }
         for (String[] pair : RESOURCE_PREFIXES) {
             if (text.startsWith(pair[0])) return pair[1] + englishResource.apply(text.substring(pair[0].length()));
+        }
+        for (String[] pair : FIELD_PREFIXES) {
+            if (text.startsWith(pair[0])) return pair[1] + text.substring(pair[0].length());
         }
         Matcher server = SERVER.matcher(text);
         if (server.matches()) {

@@ -13,7 +13,7 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 | **Costume Swap** | 21 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
 | **Uncensor** | 21 resource patches across 9 characters, including selected illustrations, skill animations, and interactions. |
 
-**v2.0.19 supports Brown Dust 2 v2.41.13.** We rebuilt the interaction patch for Forever Mascot Yuri. If the game update restored the original interaction, reapply that entry under **Uncensor**. You can leave entries marked **Installed** alone.
+**v2.0.20 improves diagnostics for resource version mismatches.** It retains all patches from v2.0.19 for Brown Dust 2 v2.41.13, including the Forever Mascot Yuri interaction. You can leave entries marked **Installed** alone.
 
 All 21 costume pairs remain available after minor updates that pass the catalog layout check. Reapply any swaps the game overwrote. Even if the catalog fails verification, you can still check Uncensor patches independently.
 
@@ -34,7 +34,9 @@ The Google Play release of Brown Dust 2 for Android is the only distribution tes
 
 Tap **EN** or **中文** in the header to switch languages. The app remembers your choice. After you accept the startup notice, the app checks for updates in the background. You can also check manually from **Update**.
 
-For troubleshooting, tap **Error Log** and **Copy Log**. You can switch between Chinese and English in the log window and copy the report in the selected language. The report stays on your device and includes the latest failed operation, device model, Android and Shizuku versions, and observed connection details.
+To report a problem, reproduce it in the new version, then tap **Error Log → Copy Log**. The report stays on your device. You can switch between Chinese and English and copy the displayed language. Review the report before sharing.
+
+The report includes the last failed operation, device model, Android and Shizuku versions, and connection status. When an Uncensor check, installation, or restore fails, it also includes the game resource version, actual and listed file sizes, actual and expected SHA-256 values, and MD5 values for the file, game manifest, and patch base. A dash (`-`) indicates an unavailable value.
 
 ## Uncensor coverage
 

@@ -8,24 +8,45 @@ import org.json.JSONObject;
 
 /** A manifest may veto a stale cache path. It can never authorize or redirect a write. */
 final class BundleVersions {
-    private final Map<String, String> versions = new HashMap<>();
+    static final class Entry {
+        final String hash, md5;
+        final long size;
 
-    BundleVersions() {}
+        Entry(String hash, String md5, long size) {
+            this.hash = hash;
+            this.md5 = md5;
+            this.size = size;
+        }
+    }
+
+    private static final Entry UNKNOWN = new Entry("", "", -1);
+    private final Map<String, Entry> versions = new HashMap<>();
+    final String version;
+
+    BundleVersions() { version = "-"; }
 
     BundleVersions(String manifest) throws JSONException {
-        JSONArray rows = new JSONObject(manifest).getJSONArray("bundles");
+        JSONObject root = new JSONObject(manifest);
+        String value = root.optString("version");
+        version = value.matches("[0-9]{1,24}(?:[.-][0-9]{1,8}){0,3}") ? value : "-";
+        JSONArray rows = root.getJSONArray("bundles");
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i);
             String name = row.getString("bundleName");
             String hash = row.getString("hash");
-            String prior = versions.put(name, hash);
-            if (prior != null && !prior.equals(hash)) versions.put(name, "");
+            Entry prior = versions.get(name);
+            if (prior != null && !prior.hash.equals(hash)) versions.put(name, UNKNOWN);
+            else versions.put(name, new Entry(hash, row.optString("fileHash"), row.optLong("size", -1)));
         }
+    }
+
+    Entry lookup(String path) {
+        return versions.getOrDefault(path.substring(0, path.indexOf('/')), UNKNOWN);
     }
 
     boolean changed(String path) {
         int slash = path.indexOf('/');
-        String current = versions.get(path.substring(0, slash));
-        return current != null && !current.equals(path.substring(slash + 1));
+        Entry current = versions.get(path.substring(0, slash));
+        return current != null && !current.hash.equals(path.substring(slash + 1));
     }
 }

@@ -9,7 +9,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 final class DiagnosticLog {
@@ -44,6 +46,7 @@ final class DiagnosticLog {
     private long started;
     private boolean failed, truncated;
     private String latest;
+    private final Set<String> reportedStacks = new HashSet<>();
 
     DiagnosticLog(File directory, String environment) {
         file = new File(directory, "latest-diagnostic.txt").toPath();
@@ -61,6 +64,7 @@ final class DiagnosticLog {
         started = System.nanoTime();
         failed = false;
         truncated = false;
+        reportedStacks.clear();
         pending = new StringBuilder("BD2 Swap & Uncensor · 诊断日志\n");
         append("时间（UTC） " + Instant.now());
         append(environment);
@@ -80,13 +84,18 @@ final class DiagnosticLog {
         for (int depth = 0; error != null && depth < 3; depth++, error = error.getCause()) {
             String message = error.getMessage();
             event(error.getClass().getName() + (PUBLIC_MESSAGES.contains(message) ? " · " + message : ""));
+            StringBuilder stack = new StringBuilder();
             int frames = 0;
             for (StackTraceElement frame : error.getStackTrace()) {
                 String owner = frame.getClassName();
                 if (!owner.startsWith("local.bd2.costumes.") && !owner.startsWith("rikka.shizuku.")
                         && !owner.startsWith("android.os.")) continue;
-                event("  at " + owner + "." + frame.getMethodName() + ":" + frame.getLineNumber());
+                stack.append("  at ").append(owner).append('.').append(frame.getMethodName())
+                        .append(':').append(frame.getLineNumber()).append('\n');
                 if (++frames == 5) break;
+            }
+            if (frames > 0 && reportedStacks.add(stack.toString())) {
+                for (String frame : stack.toString().split("\n")) event(frame);
             }
         }
     }

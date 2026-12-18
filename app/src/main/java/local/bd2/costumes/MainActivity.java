@@ -835,16 +835,19 @@ public final class MainActivity extends Activity {
     }
 
     private BundleVersions bundleVersions() {
+        BundleVersions versions;
         try {
             phone.read(GameDirectory.BUNDLE_LIST);
-            return new BundleVersions(new String(Files.readAllBytes(phone.current.toPath()), StandardCharsets.UTF_8));
+            versions = new BundleVersions(new String(Files.readAllBytes(phone.current.toPath()), StandardCharsets.UTF_8));
         } catch (Exception unavailable) {
             // Older clients may not have file.json. The exact bundle SHA-256 is still required.
             diagnostics.event("版本清单不可用，逐项校验文件");
-            return new BundleVersions();
+            versions = new BundleVersions();
         } finally {
             phone.current.delete();
         }
+        diagnostics.event("游戏资源版本 " + versions.version);
+        return versions;
     }
 
     private String showVariants() throws Exception {
@@ -856,31 +859,36 @@ public final class MainActivity extends Activity {
         PhoneCatalog.ResourceReadException firstReadFailure = null;
         for (int i = 0; i < variants.size(); i++) {
             SkinVariant row = variants.get(i);
+            BundleCheck check = new BundleCheck(row, versions, true);
             if (versions.changed(row.path)) {
                 runOnUiThread(() -> changedBundles.add(row.path));
-                diagnostics.event("底包已更新 · " + row.label);
+                check.report(diagnostics, "底包已更新", null);
                 unknown++;
                 continue;
             }
             try {
                 phone.read(row.path);
                 readable++;
-                String current = PhoneCatalog.hash(phone.current);
+                String current = check.capture(phone.current);
                 if (current.equals(row.after)) { installed++; variantStatus(i, t("已安装", "Installed")); }
                 else if (row.previous.containsKey(current)) variantStatus(i, t("已装旧差分，可升级", "Legacy patch installed. Update available."));
                 else if (current.equals(row.before)) variantStatus(i, t("可安装", "Ready to install"));
-                else if (isOfficial(row)) variantStatus(i, t("官方原版，差分待适配", "Original resource. A compatible patch is needed."));
+                else if (check.isOfficial()) {
+                    unknown++;
+                    variantStatus(i, t("官方原版，差分待适配", "Original resource. A compatible patch is needed."));
+                    check.report(diagnostics, "官方原版，差分待适配", null);
+                }
                 else {
                     unknown++;
                     variantStatus(i, t("版本不符", "Version mismatch"));
-                    diagnostics.failure("资源底包不匹配 · " + row.label, null);
+                    check.report(diagnostics, "资源底包不匹配", null);
                 }
             } catch (Exception error) {
                 if (firstReadFailure == null && error instanceof PhoneCatalog.ResourceReadException) {
                     firstReadFailure = (PhoneCatalog.ResourceReadException) error;
                 }
                 unknown++;
-                diagnostics.failure("资源读取失败 · " + row.label, error);
+                check.report(diagnostics, "资源读取失败", error);
                 variantStatus(i, t("读取失败", "Read failed"));
             }
         }
@@ -913,21 +921,22 @@ public final class MainActivity extends Activity {
         BundleVersions versions = bundleVersions();
         for (int index : selected) {
             SkinVariant row = variants.get(index);
+            BundleCheck check = new BundleCheck(row, versions, install);
             if (versions.changed(row.path)) {
                 runOnUiThread(() -> changedBundles.add(row.path));
-                diagnostics.event("底包已更新 · " + row.label);
+                check.report(diagnostics, "底包已更新", null);
                 result.problems.add(variantName(row) + " · " + pendingPatch());
                 continue;
             }
             try {
                 phone.read(row.path);
+                String from = check.capture(phone.current);
                 if (!row.pristine && officialOnly) {
-                    if (!isOfficial(row)) throw new IllegalStateException("缺少官方底包，已跳过");
+                    if (!check.isOfficial()) throw new IllegalStateException("缺少官方底包，已跳过");
                     result.already++;
                     variantStatus(index, t("已是官方原版", "Already original"));
                     continue;
                 }
-                String from = PhoneCatalog.hash(phone.current);
                 String expected = install ? row.before : row.after;
                 String target = install ? row.after : row.before;
                 String mark = install ? t("已安装", "Installed") : t("已恢复", "Restored");
@@ -951,7 +960,7 @@ public final class MainActivity extends Activity {
                 result.changed++;
                 variantStatus(index, mark);
             } catch (Exception failure) {
-                diagnostics.failure("资源处理失败 · " + row.label, failure);
+                check.report(diagnostics, "资源处理失败", failure);
                 String detail = language.error(failure.getMessage());
                 variantStatus(index, detail == null ? t("操作失败", "Operation failed") : detail);
                 result.problems.add(variantName(row));
@@ -961,10 +970,6 @@ public final class MainActivity extends Activity {
             }
         }
         return result;
-    }
-
-    private boolean isOfficial(SkinVariant row) throws Exception {
-        return !row.officialMd5.isEmpty() && PhoneCatalog.md5(phone.current).equalsIgnoreCase(row.officialMd5);
     }
 
     private void applyDelta(String asset, File input, File output) throws Exception {
