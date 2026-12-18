@@ -121,7 +121,8 @@ final class CatalogPatch {
             offset = edit.offset + edit.original.length;
         }
         normal.update(catalog, offset, catalog.length - offset);
-        if (!hex(normal.digest()).equals(stockHash)) throw unsupported();
+        if (!hex(normal.digest()).equals(stockHash) && !CatalogLayout.matches(stockHash, catalog, edits))
+            throw unsupported();
         return installed;
     }
 
@@ -157,7 +158,7 @@ final class CatalogPatch {
 
     static String hash(byte[] bytes) { return hex(digest().digest(bytes)); }
 
-    private static String hex(byte[] bytes) {
+    static String hex(byte[] bytes) {
         char[] alphabet = "0123456789abcdef".toCharArray();
         StringBuilder result = new StringBuilder(2 * bytes.length);
         for (byte value : bytes) {

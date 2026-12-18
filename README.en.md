@@ -13,9 +13,9 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 | **Costume Swap** | 21 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
 | **Uncensor** | 21 resource patches across 9 characters, including selected illustrations, skill animations, and interactions. |
 
-**v2.0.17 supports the December 17 evening hotfix for Brown Dust 2 v2.41.12.** Both December 17 catalogs support 21 costume pairs. The earlier compatible catalog retains the original 19 pairs.
+**v2.0.19 supports Brown Dust 2 v2.41.13.** We rebuilt the interaction patch for Forever Mascot Yuri. If the game update restored the original interaction, reapply that entry under **Uncensor**. You can leave entries marked **Installed** alone.
 
-We rebuilt the interaction patch for Stranger Bunny Zenith and the skill animation patch for Miracle Present Palette. If the game update restored either resource to its original state, reapply the patch you want under **Uncensor**. Leave entries marked **Installed** in place.
+All 21 costume pairs remain available after minor updates that pass the catalog layout check. Reapply any swaps the game overwrote. Even if the catalog fails verification, you can still check Uncensor patches independently.
 
 ## Setup
 

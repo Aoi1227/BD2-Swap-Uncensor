@@ -90,6 +90,8 @@ public final class MainActivity extends Activity {
     private boolean variantTab;
     private boolean running;
     private boolean catalogRead, variantsRead;
+    private boolean catalogMismatch;
+    private final java.util.Set<String> changedBundles = new java.util.HashSet<>();
     private boolean deviceRead, noticeAccepted, readAttempted, readIssue;
     private boolean legacyLoaded;
     private UpdateCheck updates;
@@ -354,6 +356,8 @@ public final class MainActivity extends Activity {
         state.putBoolean("readIssue", readIssue);
         state.putBoolean("deviceRead", deviceRead);
         state.putBoolean("catalogRead", catalogRead);
+        state.putBoolean("catalogMismatch", catalogMismatch);
+        state.putStringArrayList("changedBundles", new ArrayList<>(changedBundles));
         state.putInt("availableGroups", availableGroups);
         state.putBoolean("variantsRead", variantsRead);
         state.putBoolean("legacyLoaded", legacyLoaded);
@@ -382,6 +386,9 @@ public final class MainActivity extends Activity {
         }
         deviceRead = state.getBoolean("deviceRead");
         catalogRead = state.getBoolean("catalogRead");
+        catalogMismatch = state.getBoolean("catalogMismatch");
+        List<String> changed = state.getStringArrayList("changedBundles");
+        if (changed != null) changedBundles.addAll(changed);
         availableGroups = state.getInt("availableGroups");
         variantsRead = state.getBoolean("variantsRead");
         legacyLoaded = state.getBoolean("legacyLoaded");
@@ -682,7 +689,8 @@ public final class MainActivity extends Activity {
         if (!path.equals(phone.gameDirectory())) {
             phone.setGameDirectory(path);
             getPreferences(MODE_PRIVATE).edit().putString("gameDirectory", path).apply();
-            deviceRead = catalogRead = variantsRead = legacyLoaded = false;
+            deviceRead = catalogRead = variantsRead = legacyLoaded = catalogMismatch = false;
+            changedBundles.clear();
             availableGroups = 0;
             refreshSwapCards();
             for (TextView badge : badges) badge.setText("");
@@ -724,7 +732,16 @@ public final class MainActivity extends Activity {
         readStatus.setEnabled(!running);
         languageButton.setEnabled(!running);
         backButton.setEnabled(!running);
-        variantMode.setEnabled(enabled && !variants.isEmpty());
+        swapMode.setEnabled(enabled && !catalogMismatch);
+        variantMode.setEnabled((enabled || catalogMismatch) && !running && !variants.isEmpty());
+        for (int i = 0; i < variantChecks.size(); i++) {
+            if (changedBundles.contains(variants.get(i).path)) {
+                CheckBox box = variantChecks.get(i);
+                box.setChecked(false);
+                box.setEnabled(false);
+                box.setText(variantLabel(variants.get(i)) + "  ·  " + pendingPatch());
+            }
+        }
         tintTileState(swapMode);
         tintTileState(variantMode);
         countSelection();
@@ -742,7 +759,7 @@ public final class MainActivity extends Activity {
 
     private void select(boolean selected) {
         if (variantTab) {
-            for (CheckBox box : variantChecks) box.setChecked(selected);
+            for (CheckBox box : variantChecks) box.setChecked(selected && box.isEnabled());
             return;
         }
         for (int i = 0; i < checks.size(); i++) {
@@ -813,13 +830,38 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private String pendingPatch() {
+        return t("底包已更新，差分待适配", "Game bundle updated. Patch pending.");
+    }
+
+    private BundleVersions bundleVersions() {
+        try {
+            phone.read(GameDirectory.BUNDLE_LIST);
+            return new BundleVersions(new String(Files.readAllBytes(phone.current.toPath()), StandardCharsets.UTF_8));
+        } catch (Exception unavailable) {
+            // Older clients may not have file.json. The exact bundle SHA-256 is still required.
+            diagnostics.event("版本清单不可用，逐项校验文件");
+            return new BundleVersions();
+        } finally {
+            phone.current.delete();
+        }
+    }
+
     private String showVariants() throws Exception {
         variantsRead = false;
         link.connect();
+        BundleVersions versions = bundleVersions();
+        runOnUiThread(changedBundles::clear);
         int installed = 0, unknown = 0, readable = 0;
         PhoneCatalog.ResourceReadException firstReadFailure = null;
         for (int i = 0; i < variants.size(); i++) {
             SkinVariant row = variants.get(i);
+            if (versions.changed(row.path)) {
+                runOnUiThread(() -> changedBundles.add(row.path));
+                diagnostics.event("底包已更新 · " + row.label);
+                unknown++;
+                continue;
+            }
             try {
                 phone.read(row.path);
                 readable++;
@@ -868,8 +910,15 @@ public final class MainActivity extends Activity {
 
     private VariantResult processVariants(List<Integer> selected, boolean install, boolean officialOnly) {
         VariantResult result = new VariantResult();
+        BundleVersions versions = bundleVersions();
         for (int index : selected) {
             SkinVariant row = variants.get(index);
+            if (versions.changed(row.path)) {
+                runOnUiThread(() -> changedBundles.add(row.path));
+                diagnostics.event("底包已更新 · " + row.label);
+                result.problems.add(variantName(row) + " · " + pendingPatch());
+                continue;
+            }
             try {
                 phone.read(row.path);
                 if (!row.pristine && officialOnly) {
@@ -965,12 +1014,19 @@ public final class MainActivity extends Activity {
 
     private String showState() throws Exception {
         catalogRead = false;
+        catalogMismatch = false;
+        variantsRead = false;
         legacyLoaded = false;
         phone.read();
         byte[] catalog = Files.readAllBytes(phone.current.toPath());
         CatalogMigration.State state;
         try { state = migration.inspect(catalog); }
-        catch (IOException mismatch) { throw new PhoneCatalog.ResourceReadException(mismatch); }
+        catch (IOException mismatch) {
+            catalogMismatch = true;
+            if (variants.isEmpty()) throw mismatch;
+            throw new IOException(t("索引未通过校验，已暂停皮肤替换。仍可单独检查皮肤反和谐。",
+                    "Catalog verification failed. Swaps are paused. You can still check Uncensor patches."), mismatch);
+        }
         boolean[] installed = migration.convert(catalog, state);
         legacyLoaded = state.needsMigration();
         catalogRead = true;

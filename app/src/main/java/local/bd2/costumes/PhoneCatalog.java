@@ -38,7 +38,8 @@ final class PhoneCatalog {
     void read() throws Exception { read(null); }
 
     void read(String bundlePath) throws Exception {
-        diagnostics.event(bundlePath == null ? "请求读取游戏资源索引" : "请求读取游戏资源包");
+        diagnostics.event(bundlePath == null ? "请求读取游戏资源索引" :
+                GameDirectory.BUNDLE_LIST.equals(bundlePath) ? "请求读取资源版本清单" : "请求读取游戏资源包");
         ICatalogService service = link.connect();
         int mode = ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE | ParcelFileDescriptor.MODE_WRITE_ONLY;
         try (ParcelFileDescriptor file = ParcelFileDescriptor.open(current, mode)) {

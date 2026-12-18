@@ -41,6 +41,8 @@ final class DiagnosticReport {
             {"等待结束时主服务 Binder 离线", "Main-service Binder offline after waiting"},
             {"等待结束时无法查询主服务 Binder", "Could not query the main-service Binder after waiting"},
             {"请求读取游戏资源索引", "Requesting the game resource catalog"},
+            {"请求读取资源版本清单", "Requesting the bundle version list"},
+            {"版本清单不可用，逐项校验文件", "Version list unavailable. Checking each file individually."},
             {"请求读取游戏资源包", "Requesting a game resource bundle"},
             {"游戏文件读取完成", "Finished reading the game file"},
             {"请求写入游戏资源索引", "Writing the game resource catalog"},
@@ -48,6 +50,7 @@ final class DiagnosticReport {
             {"游戏文件写入完成", "Finished writing the game file"}
     };
     private static final String[][] RESOURCE_PREFIXES = {
+            {"底包已更新 · ", "Updated game bundle · "},
             {"资源底包不匹配 · ", "Base resource mismatch · "},
             {"资源读取失败 · ", "Could not read resource · "},
             {"资源处理失败 · ", "Could not process resource · "}

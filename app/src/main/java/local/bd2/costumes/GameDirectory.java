@@ -15,6 +15,7 @@ final class GameDirectory {
     private static final String UU_EXTERNAL = "/Android/data/" + UU_PACKAGE + "/virtual/external/";
     static final String UU_DEFAULT = "/sdcard" + UU_EXTERNAL + "0/Android/data/" + GAME + "/files";
     static final String CATALOG = "com.unity.addressables/catalog_alpha.json";
+    static final String BUNDLE_LIST = "com.unity.addressables/file.json";
     static final String INVALID = "请选择 Android/data 下面的游戏数据目录。";
     private static final String PACKAGE = "[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+";
     private static final String CARD = "[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}";

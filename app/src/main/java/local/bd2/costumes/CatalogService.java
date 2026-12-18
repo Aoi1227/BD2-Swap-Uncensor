@@ -36,9 +36,13 @@ public final class CatalogService extends ICatalogService.Stub {
     @Override public synchronized String readFile(String gameDirectory, String bundlePath, ParcelFileDescriptor destination) {
         authorize();
         try (FileOutputStream output = new ParcelFileDescriptor.AutoCloseOutputStream(destination)) {
-            File selected = resolve(GameDirectory.parse(gameDirectory), bundlePath);
+            GameDirectory directory = GameDirectory.parse(gameDirectory);
+            // Only the read API accepts this fixed manifest path. Never use it as a write target.
+            File selected = GameDirectory.BUNDLE_LIST.equals(bundlePath)
+                    ? directory.resource(GameDirectory.BUNDLE_LIST) : resolve(directory, bundlePath);
             if (!selected.isFile()) throw new IOException("找不到对应的游戏资源文件，请检查资源下载状态和版本。");
-            if (selected.length() > MAX_BYTES) throw new IOException("资源文件大小超出支持范围。");
+            long limit = GameDirectory.BUNDLE_LIST.equals(bundlePath) ? 8_000_000 : MAX_BYTES;
+            if (selected.length() > limit) throw new IOException("资源文件大小超出支持范围。");
             try (FileInputStream input = new FileInputStream(selected)) {
                 byte[] buffer = new byte[65536];
                 for (int read; (read = input.read(buffer)) >= 0;) output.write(buffer, 0, read);

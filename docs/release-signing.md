@@ -9,7 +9,7 @@ a5618e1a70d362a6f98adcab87c587f9fdd0198177d2e8e5ff42a5beba3fce03
 从 GitHub Releases 下载 APK 后，可以用 Android SDK Build Tools 验证。
 
 ```sh
-apksigner verify --verbose --print-certs BD2-Swap-Uncensor-2.0.17.apk
+apksigner verify --verbose --print-certs BD2-Swap-Uncensor-2.0.19.apk
 ```
 
 正式包应报告一个签名者，且 v2 和 v3 验证均通过。当前 APK 的最低系统要求是 Android 8.0（API 26），使用 v2 和 v3 签名即可覆盖支持的 Android 版本。

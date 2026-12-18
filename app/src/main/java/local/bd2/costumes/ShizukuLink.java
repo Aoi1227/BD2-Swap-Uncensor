@@ -44,7 +44,7 @@ final class ShizukuLink {
     ShizukuLink(Context context, DiagnosticLog diagnostics) {
         this.diagnostics = diagnostics;
         serviceArgs = new Shizuku.UserServiceArgs(new ComponentName(context, CatalogService.class))
-                .processNameSuffix("catalog").version(5).daemon(false);
+                .processNameSuffix("catalog").version(6).daemon(false);
     }
 
     String authorizationMessage() {
