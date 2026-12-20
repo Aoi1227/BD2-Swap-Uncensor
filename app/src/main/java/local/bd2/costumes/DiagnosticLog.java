@@ -9,8 +9,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -28,6 +31,8 @@ final class DiagnosticLog {
             "请从系统设置强行停止网易 UU 和游戏后重试。",
             "无法确认网易 UU 和游戏已停止。",
             "连接 Shizuku 服务超时。请确认服务仍在运行后重试。",
+            "Shizuku 子服务启动失败。",
+            "Shizuku 未连接，请启动服务后重试。",
             "写入和自动恢复失败，原始备份仍保存在应用内。",
             "写入失败，已恢复本次操作前的索引。",
             "没有找到本应用写入前的备份。",
@@ -47,6 +52,7 @@ final class DiagnosticLog {
     private boolean failed, truncated;
     private String latest;
     private final Set<String> reportedStacks = new HashSet<>();
+    private final Map<Troubleshooting, Set<String>> hints = new EnumMap<>(Troubleshooting.class);
 
     DiagnosticLog(File directory, String environment) {
         file = new File(directory, "latest-diagnostic.txt").toPath();
@@ -65,6 +71,7 @@ final class DiagnosticLog {
         failed = false;
         truncated = false;
         reportedStacks.clear();
+        hints.clear();
         pending = new StringBuilder("BD2 Swap & Uncensor · 诊断日志\n");
         append("时间（UTC） " + Instant.now());
         append(environment);
@@ -78,7 +85,13 @@ final class DiagnosticLog {
     }
 
     synchronized void failure(String step, Throwable error) {
+        failure(step, error, Troubleshooting.classify(step, error), null);
+    }
+
+    synchronized void failure(String step, Throwable error, Troubleshooting hint, String label) {
         if (pending == null) return;
+        Set<String> items = hints.computeIfAbsent(hint, unused -> new LinkedHashSet<>());
+        if (label != null) items.add(label);
         failed = true;
         event(step);
         for (int depth = 0; error != null && depth < 3; depth++, error = error.getCause()) {
@@ -113,6 +126,9 @@ final class DiagnosticLog {
     }
 
     synchronized String latest() { return latest; }
+
+    // Each operation owns its sets. The next start clears the map, not the previous sets.
+    synchronized Map<Troubleshooting, Set<String>> hints() { return new EnumMap<>(hints); }
 
     private void append(String value) {
         if (truncated) return;

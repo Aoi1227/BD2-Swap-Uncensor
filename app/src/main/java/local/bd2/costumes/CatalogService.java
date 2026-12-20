@@ -33,6 +33,17 @@ public final class CatalogService extends ICatalogService.Stub {
         return GameDirectory.discover();
     }
 
+    @Override public synchronized String checkWrite(String gameDirectory, long growth) {
+        authorize();
+        try {
+            GameDirectory directory = GameDirectory.parse(gameDirectory);
+            requireGameClosed(directory);
+            if (growth > 0 && new File(directory.path).getUsableSpace() < growth)
+                throw new IOException("ENOSPC");
+            return null;
+        } catch (IOException failure) { return failure.getMessage(); }
+    }
+
     @Override public synchronized String readFile(String gameDirectory, String bundlePath, ParcelFileDescriptor destination) {
         authorize();
         try (FileOutputStream output = new ParcelFileDescriptor.AutoCloseOutputStream(destination)) {

@@ -44,8 +44,10 @@ final class ShizukuLink {
     ShizukuLink(Context context, DiagnosticLog diagnostics) {
         this.diagnostics = diagnostics;
         serviceArgs = new Shizuku.UserServiceArgs(new ComponentName(context, CatalogService.class))
-                .processNameSuffix("catalog").version(6).daemon(false);
+                .processNameSuffix("catalog").version(7).daemon(false);
     }
+
+    static final String REQUEST_PENDING = "请确认 Shizuku 授权，然后再点一次要执行的按钮。";
 
     String authorizationMessage() {
         boolean running = Shizuku.pingBinder();
@@ -59,7 +61,7 @@ final class ShizukuLink {
         if (Shizuku.shouldShowRequestPermissionRationale()) return "请在 Shizuku 的应用管理中授权本应用，然后重试。";
         diagnostics.event("发起 Shizuku 授权请求");
         Shizuku.requestPermission(41);
-        return "请确认 Shizuku 授权，然后再点一次要执行的按钮。";
+        return REQUEST_PENDING;
     }
 
     private void logServerVersion() {
@@ -92,11 +94,18 @@ final class ShizukuLink {
             }
         });
         boolean signalled = latch.await(20, TimeUnit.SECONDS);
-        if (failure != null) throw failure;
+        if (failure != null) {
+            if (failure instanceof SecurityException) throw failure;
+            throw new IOException("Shizuku 子服务启动失败。", failure);
+        }
         ICatalogService result = service;
         if (result == null || !result.asBinder().pingBinder()) {
             diagnostics.event("子服务不可用 · 收到连接信号 " + signalled + " · 已取得子服务接口 " + (result != null));
-            try { diagnostics.event("等待结束时主服务 Binder " + (Shizuku.pingBinder() ? "在线" : "离线")); }
+            try {
+                boolean online = Shizuku.pingBinder();
+                diagnostics.event("等待结束时主服务 Binder " + (online ? "在线" : "离线"));
+                if (!online) throw new IOException("Shizuku 未连接，请启动服务后重试。");
+            }
             catch (RuntimeException unavailable) { diagnostics.event("等待结束时无法查询主服务 Binder"); }
             throw new IOException("连接 Shizuku 服务超时。请确认服务仍在运行后重试。");
         }

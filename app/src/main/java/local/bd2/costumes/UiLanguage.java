@@ -2,23 +2,46 @@ package local.bd2.costumes;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
 import java.util.Locale;
 
 final class UiLanguage {
+    enum Mode {
+        SYSTEM, CHINESE, ENGLISH;
+
+        boolean usesEnglish(Locale primary) {
+            if (this == SYSTEM) return !"zh".equalsIgnoreCase(primary.getLanguage());
+            return this == ENGLISH;
+        }
+    }
+
+    private static final String OVERRIDE = "english";
     private final SharedPreferences preferences;
+    final Mode mode;
     final boolean english;
 
     UiLanguage(Context context) {
-        preferences = context.getSharedPreferences("interface", Context.MODE_PRIVATE);
-        english = preferences.getBoolean("english", "en".equals(Locale.getDefault().getLanguage()));
+        this(context.getSharedPreferences("interface", Context.MODE_PRIVATE),
+                Resources.getSystem().getConfiguration().getLocales().get(0));
+    }
+
+    UiLanguage(SharedPreferences preferences, Locale primary) {
+        this.preferences = preferences;
+        // Only a manual choice was saved by earlier versions. Keep that choice on upgrade.
+        mode = !preferences.contains(OVERRIDE) ? Mode.SYSTEM
+                : preferences.getBoolean(OVERRIDE, false) ? Mode.ENGLISH : Mode.CHINESE;
+        english = mode.usesEnglish(primary);
     }
 
     String text(String chinese, String englishText) {
         return english ? englishText : chinese;
     }
 
-    void toggle() {
-        preferences.edit().putBoolean("english", !english).apply();
+    void select(Mode choice) {
+        SharedPreferences.Editor editor = preferences.edit();
+        if (choice == Mode.SYSTEM) editor.remove(OVERRIDE);
+        else editor.putBoolean(OVERRIDE, choice == Mode.ENGLISH);
+        editor.apply();
     }
 
     String error(String message) {
@@ -56,6 +79,8 @@ final class UiLanguage {
             case "资源版本不符，已跳过": return "Skipped because the resource version does not match.";
             case "成品校验失败": return "The patched file failed verification.";
             case "连接 Shizuku 服务超时。请确认服务仍在运行后重试。": return "Timed out connecting to the Shizuku user service. Make sure Shizuku is running and try again.";
+            case "Shizuku 子服务启动失败。": return "The Shizuku user service failed to start.";
+            case "Shizuku 未连接，请启动服务后重试。": return "Shizuku is disconnected. Start it and try again.";
             default: return message;
         }
     }

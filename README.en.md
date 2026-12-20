@@ -13,7 +13,7 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 | **Costume Swap** | 21 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
 | **Uncensor** | 21 resource patches across 9 characters, including selected illustrations, skill animations, and interactions. |
 
-**v2.0.20 improves diagnostics for resource version mismatches.** It retains all patches from v2.0.19 for Brown Dust 2 v2.41.13, including the Forever Mascot Yuri interaction. You can leave entries marked **Installed** alone.
+**v2.2.2 lets you update resources separately.** Open **Update → Resources** to check for costume rules and patches. The full APK includes all patches from v2.0.20 for Brown Dust 2 v2.41.13. App features and file format changes still require a new APK.
 
 All 21 costume pairs remain available after minor updates that pass the catalog layout check. Reapply any swaps the game overwrote. Even if the catalog fails verification, you can still check Uncensor patches independently.
 
@@ -24,6 +24,12 @@ All 21 costume pairs remain available after minor updates that pass the catalog 
 3. Open a category and select the changes you want. For lobby CG, choose a clip for each available slot.
 4. Tap **Apply Selected** or **Install Selected Patches**. Open the game after verification finishes.
 
+During a scan, the ring around the phone icon shows progress. The character and costume being checked appear below it. Once the scan finishes, **Costume Swap** shows the combined number of applied costume, skill animation and lobby CG changes. **Uncensor** shows the number of installed patches. Pending selections are excluded. Read phone status again after a game update.
+
+Batch operations stage and verify selected files locally and need extra space. Incompatible items are skipped. A failed write stops later writes. Earlier successful changes remain in place. Read phone status again to confirm the results.
+
+Tap **Manage Backups** to see storage use. Cleanup requires confirmation and removes only verified modified catalogs no longer referenced by undo records. Originals, patch backups and unknown files are kept. Incomplete records disable cleanup.
+
 If the app cannot read the game files, tap a detected folder in **Choose Game Folder** or paste its path. For a standard install, choose `Android/data/com.neowizgames.game.browndust2/files`, the `files` folder containing `com.unity.addressables`. The app checks the selected folder immediately.
 
 If you run the game in NetEase UU, select **UU Space** in the same dialog. Let the game finish downloading resources inside UU before reading phone status. In Android settings, force-stop UU and the game before applying or restoring changes.
@@ -32,7 +38,15 @@ Use **Restore Selected** or **Restore Selected Resources** to undo individual ch
 
 The Google Play release of Brown Dust 2 for Android is the only distribution tested so far. You can use the same tool APK across in-game languages if the package name, resource paths, and file checks match. Builds from other app stores or game boosters have not been tested.
 
-Tap **EN** or **中文** in the header to switch languages. The app remembers your choice. After you accept the startup notice, the app checks for updates in the background. You can also check manually from **Update**.
+After you accept the startup notice, the app checks for updates in the background. Tap **Update** to check the app and resources separately.
+
+### Resource updates
+
+1. In **Update Center**, tap **Resources** to review the release notes and download size.
+2. Tap **Update Now**. The app downloads only missing or changed files and verifies the signed manifest and file contents before switching. Current resources remain available offline.
+3. Read phone status again and select what to apply. Updates and rollbacks only change the tool’s resources. They leave existing game files and applied changes in place.
+
+After installing a resource update, you can roll back to the previous set in Update Center. If an operation fails, expand the affected items and review the troubleshooting tips or error log. Graphics settings and other MODs need to be checked manually.
 
 To report a problem, reproduce it in the new version, then tap **Error Log → Copy Log**. The report stays on your device. You can switch between Chinese and English and copy the displayed language. Review the report before sharing.
 

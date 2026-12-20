@@ -13,12 +13,19 @@ final class BundleDelta {
     private static final int MAX = 100_000_000;
 
     static void apply(InputStream payload, File source, File destination) throws IOException {
+        apply(payload, source, destination, bytes -> {});
+    }
+
+    interface CheckSpace { void require(long bytes) throws IOException; }
+
+    static void apply(InputStream payload, File source, File destination, CheckSpace space) throws IOException {
         try (DataInputStream patch = new DataInputStream(new GZIPInputStream(payload));
              RandomAccessFile old = new RandomAccessFile(source, "r");
              FileOutputStream out = new FileOutputStream(destination)) {
             int finalSize = patch.readInt(), count = patch.readInt(), diffSize = patch.readInt(), extraSize = patch.readInt();
             if (finalSize < 1 || finalSize > MAX || count < 1 || count > 1_000_000 || diffSize < 0 || extraSize < 0
                     || (long) diffSize + extraSize != finalSize) throw new IOException("差分包头无效。");
+            space.require(finalSize);
             int[] commands = new int[3 * count];
             for (int i = 0; i < commands.length; i++) commands[i] = patch.readInt();
             byte[] difference = new byte[diffSize];

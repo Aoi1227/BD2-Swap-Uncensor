@@ -47,7 +47,7 @@ def request(token, route, method="GET", body=None):
         raise ValueError(f"GitHub {method} {route} returned HTTP {failure.code}") from None
 
 
-def upload(token, release, apk):
+def upload(token, release, apk, content_type="application/vnd.android.package-archive"):
     endpoint = release["upload_url"].split("{", 1)[0]
     parsed = urlsplit(endpoint)
     expected = f"/repos/{REPOSITORY}/releases/{release['id']}/assets"
@@ -58,7 +58,7 @@ def upload(token, release, apk):
         ["curl", "--config", "-", "--fail-with-body", "--silent", "--show-error",
          "--connect-timeout", "20", "--max-time", "600", "--header", "Expect:",
          "--header", "Accept: application/vnd.github+json",
-         "--header", "Content-Type: application/vnd.android.package-archive",
+         "--header", "Content-Type: " + content_type,
          "--request", "POST", "--upload-file", str(apk), endpoint + "?" + urlencode({"name": apk.name})],
         input=config, capture_output=True, encoding="utf-8", check=True,
     )

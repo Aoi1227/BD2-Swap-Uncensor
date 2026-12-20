@@ -12,7 +12,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 final class UpdateCheck {
-    private static final String REPOSITORY = "Aoi1227/BD2-Swap-Uncensor";
+    static final String REPOSITORY = "Aoi1227/BD2-Swap-Uncensor";
     static final String PROJECT = "https://github.com/" + REPOSITORY;
     private static final String LATEST = PROJECT + "/releases/latest";
     private final Activity activity;
@@ -32,7 +32,9 @@ final class UpdateCheck {
         }
     }
 
-    void check(boolean manual) {
+    void check(boolean manual) { check(manual, () -> {}); }
+
+    void check(boolean manual, Runnable afterCheck) {
         if (checking) {
             if (manual) notifyUser(language.text("正在检查版本…", "Checking for updates\u2026"));
             return;
@@ -59,11 +61,13 @@ final class UpdateCheck {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 if (release == null) {
                     if (manual) notifyUser(result);
+                    afterCheck.run();
                     return;
                 }
                 new AlertDialog.Builder(activity).setTitle(language.text("发现新版本 ", "New version: ") + release)
                         .setMessage(language.text("当前版本 ", "Installed version: ") + currentVersion() + language.text("。可在 GitHub 查看发布说明。", ". View the release notes on GitHub."))
                         .setNegativeButton(language.text("稍后", "Later"), null)
+                        .setOnDismissListener(dialog -> afterCheck.run())
                         .setPositiveButton(language.text("查看发布", "View Release"), (dialog, which) -> {
                             Uri page = Uri.parse(PROJECT).buildUpon().appendPath("releases").appendPath("tag")
                                     .appendPath(release).build();

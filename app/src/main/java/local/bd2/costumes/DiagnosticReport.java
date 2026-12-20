@@ -8,6 +8,11 @@ final class DiagnosticReport {
     private static final String[][] MESSAGES = {
             {"BD2 Swap & Uncensor · 诊断日志", "BD2 Swap & Uncensor · Diagnostics"},
             {"初始化 App", "Initializing the app"},
+            {"服装索引校验失败", "Costume catalog verification failed"},
+            {"备份管理", "Manage backups"},
+            {"备份检查失败", "Backup check failed"},
+            {"更新应用资源", "Updating app resources"},
+            {"资源切换失败", "Could not switch resources"},
             {"无法初始化资源规则", "Could not load the resource rules"},
             {"正在恢复本工具管理的游戏资源…", "Restoring game resources managed by this app…"},
             {"正在检查备份并恢复…", "Checking the backup and restoring…"},
@@ -96,6 +101,7 @@ final class DiagnosticReport {
     }
 
     private static String line(String text, boolean english, UnaryOperator<String> englishResource) {
+        if (english && text.startsWith("已完成写入 ")) return "Completed writes " + text.substring("已完成写入 ".length());
         if (text.startsWith("操作 ")) {
             return (english ? "Operation " : "操作 ") + message(text.substring("操作 ".length()), english);
         }

@@ -11,6 +11,8 @@ local.properties
 *.jks
 *.keystore
 *.pk8
+*.dpapi
+*.bin
 .env
 .env.*
 catalog.json

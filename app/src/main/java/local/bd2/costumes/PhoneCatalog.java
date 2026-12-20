@@ -35,6 +35,15 @@ final class PhoneCatalog {
     void setGameDirectory(String path) { gameDirectory = path; }
     String[] findGameDirectories() throws Exception { return link.connect().findGameDirectories(); }
 
+    void preflight(long growth) throws Exception {
+        check(link.connect().checkWrite(gameDirectory, growth));
+        requireSpace(growth);
+    }
+
+    void requireSpace(long bytes) throws IOException {
+        if (directory.getUsableSpace() < bytes + 8L * 1024 * 1024) throw new IOException("ENOSPC");
+    }
+
     void read() throws Exception { read(null); }
 
     void read(String bundlePath) throws Exception {
@@ -50,6 +59,7 @@ final class PhoneCatalog {
     }
 
     void apply(String from, String to) throws Exception {
+        preflight(Math.max(0L, next.length() - current.length()));
         File backup = backup(from);
         if (!backup.isFile()) Files.move(current.toPath(), backup.toPath());
         if (!hash(backup).equals(from)) throw new IOException("备份校验失败。");
@@ -76,6 +86,12 @@ final class PhoneCatalog {
 
     private File backup(String hash) { return new File(directory, "backup-" + hash + ".json"); }
 
+    void checkBundleBackup(String from) throws IOException {
+        File original = backup(from);
+        if (original.exists() && (!original.isFile() || !hash(original).equals(from)))
+            throw new IOException("差分备份校验失败。");
+    }
+
     private File receipt() {
         String name = "last-install";
         if (!GameDirectory.DEFAULT.equals(gameDirectory)) {
@@ -84,11 +100,11 @@ final class PhoneCatalog {
         return new File(directory, name + ".txt");
     }
 
-    void replaceBundle(String bundlePath, String from, String to) throws Exception {
+    void replaceBundle(String bundlePath, String from, String to, File input, File output) throws Exception {
         File backup = backup(from);
-        if (!backup.isFile()) Files.move(current.toPath(), backup.toPath());
+        if (!backup.isFile()) Files.move(input.toPath(), backup.toPath());
         if (!hash(backup).equals(from)) throw new IOException("差分备份校验失败。");
-        replace(bundlePath, backup, next, from, to);
+        replace(bundlePath, backup, output, from, to);
     }
 
     private void replace(String bundlePath, File old, File replacement, String from, String to) throws Exception {
