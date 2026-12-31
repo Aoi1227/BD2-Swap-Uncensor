@@ -225,7 +225,8 @@ public final class MainActivity extends Activity {
             patch = new CatalogPatch(readAsset("groups.json"));
             CatalogPatch builtIn = loadedRevision == 0 ? patch :
                     new CatalogPatch(ResourceStore.text(getAssets().open("groups.json"), 2_000_000));
-            migration = new CatalogMigration(patch, builtIn, new CatalogPatch(readAsset("groups-2.0.15.json")),
+            migration = new CatalogMigration(patch, builtIn, new CatalogPatch(readAsset("groups-2.2.2.json")),
+                    new CatalogPatch(readAsset("groups-2.0.15.json")),
                     new CatalogPatch(readAsset("groups-2.0.13.json")),
                     new CatalogPatch(readAsset("groups-2.0.2.json")),
                     new CatalogPatch(readAsset("legacy-groups.json")));
@@ -290,19 +291,18 @@ public final class MainActivity extends Activity {
         scroll.setPadding(0, 0, 0, dp(3));
         LinearLayout lists = vertical();
         checklist = vertical();
+        List<CostumeLabel> displayOrder = new ArrayList<>();
         for (CatalogPatch.Group group : patch.groups) {
             boolean lobby = "lobby".equals(group.category);
-            JSONArray names = englishGroups == null ? null : englishGroups.optJSONArray(group.id);
-            String character = names == null ? group.character : names.optString(0, group.character);
-            String original = names == null ? group.base : names.optString(1, group.base);
-            String costume = names == null ? group.costume : names.optString(2, group.costume);
-            String pairingText = lobby ? costume : original + "  ↔  " + costume;
+            CostumeLabel names = new CostumeLabel(cards.size(), group, englishGroups);
+            displayOrder.add(names);
+            String pairingText = lobby ? names.costume : names.original + "  ↔  " + names.costume;
             LinearLayout card = vertical();
             card.setPadding(dp(10), dp(3), dp(10), dp(9));
             card.setBackground(panel(SURFACE, 19));
             LinearLayout main = row();
-            CheckBox item = checkbox(character);
-            item.setContentDescription(character + ", " + pairingText);
+            CheckBox item = checkbox(names.character);
+            item.setContentDescription(names.character + ", " + pairingText);
             item.setTypeface(null, Typeface.BOLD);
             checks.add(item);
             main.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
@@ -329,9 +329,13 @@ public final class MainActivity extends Activity {
             });
             cgSelectors.add(selectors);
             cards.add(card);
+        }
+        // Only reorder the views. Selection, restore and CG choices use catalog indices.
+        CostumeLabel.sortForDisplay(displayOrder, language.english);
+        for (CostumeLabel names : displayOrder) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = dp(8);
-            checklist.addView(card, lp);
+            checklist.addView(cards.get(names.index), lp);
         }
         variantList = vertical();
         for (SkinVariant variant : variants) {
@@ -763,35 +767,71 @@ public final class MainActivity extends Activity {
 
     private void readDevice(boolean offerDirectory) {
         readAttempted = true;
-        Operation read = variantTab ? () -> showVariants(false) : this::readOverview;
+        boolean fullScan = !variantTab;
+        Operation read = fullScan ? this::readOverview : () -> showVariants(false);
         List<String> directories = new ArrayList<>();
         work("正在检查游戏文件…", () -> {
             try {
                 return read.run();
             } catch (PhoneCatalog.ResourceReadException failure) {
-                if (offerDirectory && Troubleshooting.classify("", failure) == Troubleshooting.MISSING) {
-                    scanStep(0, 0, t("正在查找游戏目录", "Looking for game folders"), t("未找到资源文件", "Resource file missing"));
+                Troubleshooting reason = Troubleshooting.classify("", failure);
+                if (offerDirectory && fullScan && !catalogRead
+                        && (reason == Troubleshooting.MISSING || reason == Troubleshooting.ACCESS)) {
+                    scanStep(0, 0, t("正在查找游戏目录", "Looking for game folders"),
+                            t("检查独立安装和加速器空间…", "Checking standalone and hosted installations…"));
                     try { directories.addAll(Arrays.asList(phone.findGameDirectories())); }
                     catch (Exception unavailable) { diagnostics.failure("无法查找游戏目录", unavailable); }
+                    // Only retry a missing standalone default automatically. Never redirect a saved host.
+                    if (reason == Troubleshooting.MISSING && directories.size() == 1
+                            && GameDirectory.DEFAULT.equals(phone.gameDirectory())
+                            && !GameDirectory.DEFAULT.equals(directories.get(0))) {
+                        String path = directories.get(0);
+                        phone.setGameDirectory(path);
+                        runOnUiThread(this::clearDirectoryViews);
+                        String result = read.run();
+                        return folderName(path) + " · " + result;
+                    }
                 }
                 throw failure;
             } finally { deviceRead = true; }
         }, failure -> {
-            if (offerDirectory && failure instanceof PhoneCatalog.ResourceReadException
-                    && diagnostics.hints().containsKey(Troubleshooting.MISSING)) showDirectoryPicker(directories);
+            if (failure == null && fullScan && (catalogRead || variantStates.values().stream().anyMatch(s -> s.available))) {
+                getPreferences(MODE_PRIVATE).edit().putString("gameDirectory", phone.gameDirectory()).apply();
+            }
+            if (offerDirectory && fullScan && failure instanceof PhoneCatalog.ResourceReadException
+                    && (diagnostics.hints().containsKey(Troubleshooting.MISSING)
+                    || diagnostics.hints().containsKey(Troubleshooting.ACCESS))) showDirectoryPicker(directories, false);
             else showTroubleshooting();
         }, true);
     }
 
-    private void browseGameDirectories() {
+    private void browseGameDirectories() { browseGameDirectories(null); }
+
+    private void browseGameDirectories(String host) {
         List<String> directories = new ArrayList<>();
         work("正在查找游戏目录…", () -> {
-            directories.addAll(Arrays.asList(phone.findGameDirectories()));
+            progress(t("正在查找游戏目录", "Looking for game folders"), 0, 0,
+                    host == null ? t("检查独立安装和加速器空间…", "Checking standalone and hosted installations…")
+                            : t("正在搜索指定加速器…", "Searching the selected booster…"));
+            directories.addAll(Arrays.asList(host == null ? phone.findGameDirectories() : phone.findHostedDirectories(host)));
             return t("请选择实际使用的游戏数据目录。", "Choose the folder used by your game installation.");
-        }, failure -> showDirectoryPicker(directories));
+        }, failure -> {
+            if (failure != null) showTroubleshooting();
+            else if (host != null && directories.size() == 1) selectGameDirectory(directories.get(0));
+            else showDirectoryPicker(directories, host != null);
+        });
     }
 
-    private void showDirectoryPicker(List<String> directories) {
+    private String folderName(String path) {
+        if (GameDirectory.DEFAULT.equals(path)) return t("独立安装", "Standalone");
+        if (GameDirectory.isUuPath(path)) return t("UU 空间", "UU Space");
+        try {
+            String host = GameDirectory.parse(path).packageName;
+            return "com.excean.gspace".equals(host) ? "OurPlay" : host;
+        } catch (IOException invalid) { return t("游戏目录", "Game folder"); }
+    }
+
+    private void showDirectoryPicker(List<String> directories, boolean focused) {
         Dialog sheet = new Dialog(this);
         LinearLayout content = vertical();
         content.setPadding(dp(18), dp(8), dp(18), dp(16));
@@ -810,32 +850,43 @@ public final class MainActivity extends Activity {
         addBlock(content, header, 0, 3);
 
         addTroubleshooting(content);
-        TextView instructions = label(t("选择包含 com.unity.addressables 的 files 文件夹。",
-                "Choose the files folder that contains com.unity.addressables."), 13);
+        String guidance = directories.isEmpty()
+                ? t("未发现可读的游戏索引。请在加速器内启动游戏并下载资源，再搜索加速器包名或粘贴游戏路径。私有空间可能无法访问。",
+                "No readable catalog found. Open the game inside the booster and finish downloads. Search by booster package or paste the game path. Private storage may be inaccessible.")
+                : t("请选择实际启动游戏的那一份。目录中应包含 com.unity.addressables/catalog_alpha.json。",
+                "Choose the copy you launch. Its folder should contain com.unity.addressables/catalog_alpha.json.");
+        TextView instructions = label(guidance, 13);
         instructions.setTextColor(MUTED);
         addBlock(content, instructions, 0, 13);
 
-        List<String> uu = new ArrayList<>();
-        for (String directory : directories) if (GameDirectory.isUuPath(directory)) uu.add(directory);
-        if (uu.isEmpty()) uu.add(GameDirectory.UU_DEFAULT);
-        for (String directory : uu) {
-            String caption = uu.size() == 1 ? t("游戏安装在网易 UU 空间内", "Game installed inside NetEase UU") : directory;
-            addBlock(content, folderOption(t("UU 空间", "UU Space"), caption, R.drawable.ic_uu, LAVENDER,
-                    () -> selectFrom(sheet, directory)), 0, 8);
-        }
-        addBlock(content, folderOption(t("使用默认目录", "Use Default Folder"),
-                t("游戏独立安装在手机上", "Game installed directly on the phone"), R.drawable.ic_folder, 0xfff6f6fb,
-                () -> selectFrom(sheet, GameDirectory.DEFAULT)), 0, 8);
         for (String directory : directories) {
-            if (GameDirectory.isUuPath(directory) || GameDirectory.DEFAULT.equals(directory)) continue;
-            addBlock(content, folderOption(t("已发现的游戏目录", "Detected Game Folder"), directory, R.drawable.ic_folder,
-                    0xfff6f6fb, () -> selectFrom(sheet, directory)), 0, 8);
+            String name = folderName(directory);
+            if (directory.equals(phone.gameDirectory())) name += t(" · 当前", " · Current");
+            Button choice = folderOption(name, directory, GameDirectory.isUuPath(directory) ? R.drawable.ic_uu : R.drawable.ic_folder,
+                    LAVENDER, () -> selectFrom(sheet, directory));
+            choice.setTextDirection(View.TEXT_DIRECTION_LTR);
+            addBlock(content, choice, 0, 8);
         }
+        if (!focused && directories.stream().noneMatch(GameDirectory::isUuPath)) {
+            addBlock(content, folderOption(t("UU 空间", "UU Space"), t("尝试 UU 默认位置", "Try the default UU path"),
+                    R.drawable.ic_uu, 0xfff6f6fb, () -> selectFrom(sheet, GameDirectory.UU_DEFAULT)), 0, 8);
+        }
+        if (!focused && !directories.contains(GameDirectory.DEFAULT)) {
+            addBlock(content, folderOption(t("使用默认目录", "Use Default Folder"),
+                    t("尝试独立安装位置", "Try the standalone location"), R.drawable.ic_folder, 0xfff6f6fb,
+                    () -> selectFrom(sheet, GameDirectory.DEFAULT)), 0, 8);
+        }
+        addBlock(content, folderOption(t("搜索指定加速器", "Search a Booster"),
+                t("粘贴加速器包名或它在 Android/data 下的路径", "Paste a booster package or its Android/data path"),
+                R.drawable.ic_folder, TEAL, () -> {
+                    sheet.dismiss();
+                    showDirectoryInput(true);
+                }), 0, 8);
         addBlock(content, folderOption(t("输入或粘贴路径", "Enter or Paste Path"),
                 t("使用文件管理器复制的完整路径", "Use the full path from your file manager"), R.drawable.ic_edit,
                 0xfff6f6fb, () -> {
                     sheet.dismiss();
-                    showDirectoryInput();
+                    showDirectoryInput(false);
                 }), 0, 0);
         if (!diagnostics.hints().isEmpty()) addBlock(content, logAction(sheet), 10, 0);
         showPanel(sheet, content, true, heading.getText());
@@ -846,28 +897,31 @@ public final class MainActivity extends Activity {
         selectGameDirectory(path);
     }
 
-    private void showDirectoryInput() {
+    private void showDirectoryInput(boolean search) {
         LinearLayout content = vertical();
         content.setPadding(dp(20), dp(8), dp(20), dp(4));
-        content.addView(label(t("可粘贴游戏包名目录或其 files 子目录的完整路径。",
-                "Paste the path to the game's package folder or its files subfolder."), 13));
+        content.addView(label(search
+                ? t("输入加速器包名或粘贴其目录，只在该加速器中查找游戏。", "Enter the booster package or folder to search only that host.")
+                : t("请粘贴游戏包名目录、files 或 com.unity.addressables 的完整路径。", "Paste the full game package, files or com.unity.addressables path."), 13));
         EditText path = new EditText(this);
         path.setSingleLine(true);
         path.setTextDirection(View.TEXT_DIRECTION_LTR);
         path.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        path.setHint(GameDirectory.DEFAULT);
+        path.setHint(search ? "com.netease.uu" : GameDirectory.DEFAULT);
         content.addView(path, new LinearLayout.LayoutParams(-1, -2));
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(t("输入游戏目录", "Enter Game Folder"))
+                .setTitle(search ? t("搜索指定加速器", "Search a Booster") : t("输入游戏目录", "Enter Game Folder"))
                 .setView(content)
                 .setNegativeButton(t("取消", "Cancel"), null)
-                .setPositiveButton(t("重新读取", "Read Again"), null)
+                .setPositiveButton(search ? t("搜索", "Search") : t("重新读取", "Read Again"), null)
                 .create();
         dialog.setOnShowListener(sheet -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             try {
-                String resolved = GameDirectory.parse(path.getText().toString()).path;
+                String value = path.getText().toString();
+                String resolved = search ? GameDirectory.searchRoot(value) : GameDirectory.parse(value).path;
                 dialog.dismiss();
-                selectGameDirectory(resolved);
+                if (search) browseGameDirectories(resolved);
+                else selectGameDirectory(resolved);
             } catch (IOException invalid) {
                 path.setError(language.error(invalid.getMessage()));
             }
@@ -880,15 +934,25 @@ public final class MainActivity extends Activity {
         if (path.startsWith(primary)) path = "/sdcard/" + path.substring(primary.length());
         if (!path.equals(phone.gameDirectory())) {
             phone.setGameDirectory(path);
-            getPreferences(MODE_PRIVATE).edit().putString("gameDirectory", path).apply();
-            deviceRead = catalogRead = variantsRead = legacyLoaded = catalogMismatch = false;
-            variantStates.clear();
-            availableGroups = 0;
-            refreshSwapCards();
-            for (TextView badge : badges) badge.setText("");
-            for (int i = 0; i < variants.size(); i++) variantChecks.get(i).setText(variantLabel(variants.get(i)));
+            clearDirectoryState();
         }
         readDevice(false);
+    }
+
+    private void clearDirectoryState() {
+        deviceRead = catalogRead = variantsRead = legacyLoaded = catalogMismatch = false;
+        clearDirectoryViews();
+    }
+
+    private void clearDirectoryViews() {
+        variantStates.clear();
+        availableGroups = 0;
+        refreshSwapCards();
+        for (TextView badge : badges) badge.setText("");
+        for (int i = 0; i < variants.size(); i++) {
+            variantChecks.get(i).setChecked(false);
+            variantChecks.get(i).setText(variantLabel(variants.get(i)));
+        }
     }
 
     private void countSelection() {
@@ -2077,6 +2141,7 @@ public final class MainActivity extends Activity {
         if (resource.equals("立绘")) resource = "Illustration";
         else if (resource.equals("技能动画")) resource = "Skill animation";
         else if (resource.startsWith("互动")) resource = "Interaction" + resource.substring("互动".length());
+        else if (resource.startsWith("视频通话")) resource = "Video call" + resource.substring("视频通话".length());
         return englishVariants.optString(costume, costume) + " · " + resource;
     }
 

@@ -10,12 +10,12 @@ The source is public for review. Release APKs include a SHA-256 checksum.
 
 | Mode | Coverage |
 | --- | --- |
-| **Costume Swap** | 21 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
-| **Uncensor** | 21 resource patches across 9 characters, including selected illustrations, skill animations, and interactions. |
+| **Costume Swap** | 22 costume pairs. Select illustrations, skill animations, or lobby CG independently. Each lobby slot can play a selected clip from the replacement costume. |
+| **Uncensor** | 31 resource patches across 14 characters, including selected illustrations, skill animations, interactions, and video calls. |
 
-**v2.2.2 lets you update resources separately.** Open **Update → Resources** to check for costume rules and patches. The full APK includes all patches from v2.0.20 for Brown Dust 2 v2.41.13. App features and file format changes still require a new APK.
+**v2.2.6 supports Brown Dust 2 v2.42.10.** Lists group costumes by character and use pinyin in Chinese and alphabetical order in English. Nebris has a New Hire and Wistful Heart (Gluring) swap with separate controls for illustrations, skill animations and two lobby clips. Local swaps do not unlock Gluring stories, interaction stages or rewards. If the default catalog is missing, the app searches for installations hosted by game boosters. Open **Update → Resources** to check for costume rules and patches separately.
 
-All 21 costume pairs remain available after minor updates that pass the catalog layout check. Reapply any swaps the game overwrote. Even if the catalog fails verification, you can still check Uncensor patches independently.
+All 22 costume pairs remain available after minor updates that pass the catalog layout check. Reapply any swaps the game overwrote. Even if the catalog fails verification, you can still check Uncensor patches independently.
 
 ## Setup
 
@@ -30,9 +30,13 @@ Batch operations stage and verify selected files locally and need extra space. I
 
 Tap **Manage Backups** to see storage use. Cleanup requires confirmation and removes only verified modified catalogs no longer referenced by undo records. Originals, patch backups and unknown files are kept. Incomplete records disable cleanup.
 
-If the app cannot read the game files, tap a detected folder in **Choose Game Folder** or paste its path. For a standard install, choose `Android/data/com.neowizgames.game.browndust2/files`, the `files` folder containing `com.unity.addressables`. The app checks the selected folder immediately.
+### Games hosted by boosters
 
-If you run the game in NetEase UU, select **UU Space** in the same dialog. Let the game finish downloading resources inside UU before reading phone status. In Android settings, force-stop UU and the game before applying or restoring changes.
+1. Launch the game inside your booster and finish downloading resources. If the default catalog is missing and one readable copy is found, the app tries it automatically. For multiple copies, open **Choose Game Folder** and check the booster package, path and profile number.
+2. If your copy is missing, tap **Search a Booster**. Enter the package name, such as `com.netease.uu`, or paste the booster’s path under `Android/data`.
+3. Alternatively, tap **Enter or Paste Path** and paste the full path to the game package, `files`, `com.unity.addressables` or the catalog file. The app checks the selection before saving it.
+
+Search depth and time are limited. Entering a path cannot grant access to private storage that Shizuku cannot read. Force-stop both the booster and the game before applying or restoring changes.
 
 Use **Restore Selected** or **Restore Selected Resources** to undo individual changes. **Restore Game Resources** restores the changes managed by the app. The app asks before migrating swaps from older versions.
 
@@ -59,10 +63,17 @@ Interaction 1 and 2 identify separate resource bundles. Their numbers are indepe
 | Character | Costume | Resources |
 | --- | --- | --- |
 | Eleaneer | Shadow Bunny | Interactions 1 and 2 |
+| Helena | Rising Star | Illustration, skill animation |
+| Levia | 067393 | Illustration |
+| Liberta | Hedonist | Interaction |
 | Luvencia | Override Santa | Interactions 1 and 2, skill animation, illustration |
 | Mamonir | Miracle Santa | Skill animation, illustration |
+| Nebris | Gluring (003383) | Illustration, video call 2 |
+| Nebris | New Hire | Interaction 2 |
+| Nebris | Wistful Heart | Skill animation |
 | Olivier | Magical Winter | Skill animation, illustration |
 | Palette | Miracle Present | Skill animation |
+| Rafina | Geared Patroller | Illustration, skill animation |
 | Sacred Justia | Pure Santa | Skill animation, illustration |
 | Valze | Ace Hunter | Skill animation |
 | Valze | Dominant Santa | Skill animation, illustration |
@@ -73,29 +84,30 @@ Interaction 1 and 2 identify separate resource bundles. Their numbers are indepe
 
 | Character | Base costume | Replacement |
 | --- | --- | --- |
-| Olivier | Retired Legend | Magical Winter |
-| Sylvia | The Sword Queen | Crimson Lotus |
-| Yuri | Comeback Idol | Forever Mascot |
-| Justia | Pool Party | Hot Summer Dream |
-| Teresse | Beachside Angel | Milky Bikini |
-| Zenith | Robin Hood | Stranger Bunny |
-| Liberta | Onsen Manager | Hedonist |
-| Scheherazade | Pool Party | Deliberate Ace |
-| Luvencia | Deal Snatcher | Override Santa |
-| Helena | B-Rank Idol | Rising Star |
-| Michaela | Beachside Justice | True Liberation |
-| Darian | Prophetic Dream | Herald of Enlightenment |
-| Nebris | Laid-back Lifeguard | Lucky Bikini |
-| Dalvi | Bright Moon | Butterfly Dream |
 | Blade | Young Lady | Tender Dream |
-| Tenka Izumo | Ame-no-Mitori | Special Date |
-| Ren Yamashiro | Lord of the Cosmos | Role Reversal |
-| Tyr | Innocent Bunny | Clumsy Wuff |
+| Dalvi | Bright Moon | Butterfly Dream |
+| Darian | Prophetic Dream | Herald of Enlightenment |
+| Helena | B-Rank Idol | Rising Star |
+| Justia | Pool Party | Hot Summer Dream |
 | Liatris | Maid Name R | Sweet Temptation |
-| Valze | Dominant Santa | Ace Hunter |
+| Liberta | Onsen Manager | Hedonist |
+| Luvencia | Deal Snatcher | Override Santa |
+| Michaela | Beachside Justice | True Liberation |
+| Nebris | Laid-back Lifeguard | Lucky Bikini |
+| Nebris | New Hire | Wistful Heart (Gluring) |
+| Olivier | Retired Legend | Magical Winter |
 | Palette | Miracle Violet | Miracle Present |
+| Ren Yamashiro | Lord of the Cosmos | Role Reversal |
+| Scheherazade | Pool Party | Deliberate Ace |
+| Sylvia | The Sword Queen | Crimson Lotus |
+| Tenka Izumo | Ame-no-Mitori | Special Date |
+| Teresse | Beachside Angel | Milky Bikini |
+| Tyr | Innocent Bunny | Clumsy Wuff |
+| Valze | Dominant Santa | Ace Hunter |
+| Yuri | Comeback Idol | Forever Mascot |
+| Zenith | Robin Hood | Stranger Bunny |
 
-Both new pairs support animated illustrations. Dominant Santa Valze and Miracle Present Palette each have a standalone full-body image with no equivalent in the paired costume. Screens that use these images keep the original artwork.
+Dominant Santa Valze and Miracle Present Palette each have a standalone full-body image with no equivalent in the paired costume. Screens that use these images keep the original artwork.
 
 ## How it works
 

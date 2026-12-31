@@ -7,5 +7,6 @@ interface ICatalogService {
     String replaceFile(String gameDirectory, String bundlePath, in ParcelFileDescriptor before, in ParcelFileDescriptor after, String fromHash, String toHash) = 1;
     String[] findGameDirectories() = 2;
     String checkWrite(String gameDirectory, long growth) = 3;
+    String[] findHostedDirectories(String host) = 4;
     void destroy() = 16777114;
 }

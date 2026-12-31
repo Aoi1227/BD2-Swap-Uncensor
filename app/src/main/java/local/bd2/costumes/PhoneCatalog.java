@@ -34,6 +34,7 @@ final class PhoneCatalog {
     String gameDirectory() { return gameDirectory; }
     void setGameDirectory(String path) { gameDirectory = path; }
     String[] findGameDirectories() throws Exception { return link.connect().findGameDirectories(); }
+    String[] findHostedDirectories(String host) throws Exception { return link.connect().findHostedDirectories(host); }
 
     void preflight(long growth) throws Exception {
         check(link.connect().checkWrite(gameDirectory, growth));

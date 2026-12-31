@@ -30,7 +30,15 @@ public final class CatalogService extends ICatalogService.Stub {
 
     @Override public String[] findGameDirectories() {
         authorize();
-        return GameDirectory.discover();
+        try { return GameDirectorySearch.discover(null); }
+        catch (IOException invalid) { return new String[0]; }
+    }
+
+    @Override public String[] findHostedDirectories(String host) {
+        authorize();
+        if (host == null) return new String[0];
+        try { return GameDirectorySearch.discover(host); }
+        catch (IOException invalid) { return new String[0]; }
     }
 
     @Override public synchronized String checkWrite(String gameDirectory, long growth) {
@@ -115,8 +123,8 @@ public final class CatalogService extends ICatalogService.Stub {
 
     private static void requireGameClosed(GameDirectory directory) throws IOException {
         try {
-            if (GameDirectory.isUuPath(directory.path)) {
-                requireUuClosed(directory.processes());
+            if (directory.hosted()) {
+                requireHostClosed(directory.processes(), GameDirectory.isUuPath(directory.path));
                 return;
             }
             for (String name : directory.processes()) {
@@ -129,18 +137,20 @@ public final class CatalogService extends ICatalogService.Stub {
         }
     }
 
-    private static void requireUuClosed(String[] names) throws IOException, InterruptedException {
+    private static void requireHostClosed(String[] names, boolean uu) throws IOException, InterruptedException {
         Process check = new ProcessBuilder("/system/bin/ps", "-A", "-o", "ARGS").redirectErrorStream(true).start();
         try (BufferedReader processes = new BufferedReader(new InputStreamReader(check.getInputStream(), StandardCharsets.UTF_8))) {
             for (String line; (line = processes.readLine()) != null;) {
                 String process = line.trim().split("\\s+", 2)[0];
                 for (String name : names) {
                     if (process.equals(name) || process.startsWith(name + ":")) {
-                        throw new IOException("请从系统设置强行停止网易 UU 和游戏后重试。");
+                        throw new IOException(uu ? "请从系统设置强行停止网易 UU 和游戏后重试。"
+                                : "请从系统设置强行停止加速器和游戏后重试。");
                     }
                 }
             }
-            if (check.waitFor() != 0) throw new IOException("无法确认网易 UU 和游戏已停止。");
+            if (check.waitFor() != 0) throw new IOException(uu ? "无法确认网易 UU 和游戏已停止。"
+                    : "无法确认加速器和游戏已停止。");
         } finally {
             check.destroy();
         }

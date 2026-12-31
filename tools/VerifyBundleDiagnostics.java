@@ -34,7 +34,8 @@ public final class VerifyBundleDiagnostics {
         DiagnosticLog log = new DiagnosticLog(dir.toFile(), "Android");
         log.start("正在核验并安装所选差分…");
         log.event("游戏资源版本 " + versions.version);
-        for (int i = 0; i < 21; ++i) {
+        final int failures = 31;
+        for (int i = 0; i < failures; ++i) {
             log.event("请求读取游戏资源包");
             log.event("游戏文件读取完成");
             BundleCheck check = new BundleCheck(row, versions, true);
@@ -51,11 +52,11 @@ public final class VerifyBundleDiagnostics {
         for (String line : new String[]{"Actual SHA-256 " + sha, "Actual bytes 3", "Manifest bytes 3",
                 "Actual MD5 " + md5, "Game manifest MD5 " + md5.toUpperCase(Locale.ROOT),
                 "Expected base SHA-256 " + row.before, "Patch base MD5 " + row.officialMd5}) {
-            expect(en.split(line, -1).length == 22);
+            expect(en.split(line, -1).length == failures + 1);
         }
         expect(en.codePoints().noneMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN));
         expect(raw.equals(DiagnosticReport.render(raw, false, s -> s)));
-        System.out.println("21 complete failures in " + raw.length() + " characters, translated to " + en.length());
+        System.out.println(failures + " complete failures in " + raw.length() + " characters, translated to " + en.length());
 
         manifest.put("version", "private\nvalue");
         bundle.put("hash", "c".repeat(32)).put("fileHash", "/private/file");

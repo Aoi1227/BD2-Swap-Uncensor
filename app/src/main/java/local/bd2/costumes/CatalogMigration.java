@@ -30,7 +30,7 @@ final class CatalogMigration {
         }
     }
 
-    private final CatalogPatch latest, bundled, beforeHotfix, previous, twoWay, legacy;
+    private final CatalogPatch latest, bundled, december18, beforeHotfix, previous, twoWay, legacy;
 
     CatalogMigration(CatalogPatch latest, CatalogPatch beforeHotfix, CatalogPatch previous,
                      CatalogPatch twoWay, CatalogPatch legacy) {
@@ -39,8 +39,14 @@ final class CatalogMigration {
 
     CatalogMigration(CatalogPatch latest, CatalogPatch bundled, CatalogPatch beforeHotfix,
                      CatalogPatch previous, CatalogPatch twoWay, CatalogPatch legacy) {
+        this(latest, bundled, bundled, beforeHotfix, previous, twoWay, legacy);
+    }
+
+    CatalogMigration(CatalogPatch latest, CatalogPatch bundled, CatalogPatch december18,
+                     CatalogPatch beforeHotfix, CatalogPatch previous, CatalogPatch twoWay, CatalogPatch legacy) {
         this.latest = latest;
         this.bundled = bundled;
+        this.december18 = december18;
         this.beforeHotfix = beforeHotfix;
         this.previous = previous;
         this.twoWay = twoWay;
@@ -48,7 +54,8 @@ final class CatalogMigration {
     }
 
     boolean isCatalogSize(long size) {
-        return size == latest.size || size == bundled.size || size == beforeHotfix.size || size == previous.size;
+        return size == latest.size || size == bundled.size || size == december18.size
+                || size == beforeHotfix.size || size == previous.size;
     }
 
     State inspect(byte[] catalog) throws IOException {
@@ -56,10 +63,17 @@ final class CatalogMigration {
             try { return new State(latest, latest, catalog); }
             catch (IOException differentCatalog) { /* retain all bundled catalog checks */ }
         }
+        if (bundled != december18 && catalog.length == bundled.size) {
+            try { return new State(bundled, bundled, catalog); }
+            catch (IOException mismatch) {
+                if (catalog.length != december18.size && catalog.length != beforeHotfix.size
+                        && catalog.length != previous.size) throw mismatch;
+            }
+        }
         // Migrate only within the same game catalog. Offsets differ between game updates.
         if (catalog.length != previous.size) {
             // Both December 17 catalogs have the same size. Validate the entire normalized hash.
-            try { return new State(bundled, bundled, catalog); }
+            try { return new State(december18, december18, catalog); }
             catch (IOException mismatch) {
                 if (catalog.length != beforeHotfix.size) throw mismatch;
                 return new State(beforeHotfix, beforeHotfix, catalog);

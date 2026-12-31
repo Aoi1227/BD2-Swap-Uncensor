@@ -26,7 +26,7 @@ public final class VerifyCatalogHotfix {
 
     public static void main(String[] args) throws Exception {
         CatalogPatch patch = load("groups");
-        CatalogMigration migration = new CatalogMigration(patch, load("groups-2.0.15"),
+        CatalogMigration migration = new CatalogMigration(patch, patch, load("groups-2.2.2"), load("groups-2.0.15"),
                 load("groups-2.0.13"), load("groups-2.0.2"), load("legacy-groups"));
         List<CatalogPatch.Edit> edits = new ArrayList<>();
         for (CatalogPatch.Group group : patch.groups) edits.addAll(group.edits);

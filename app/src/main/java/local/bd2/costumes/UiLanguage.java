@@ -63,6 +63,8 @@ final class UiLanguage {
             case "请从系统设置强行停止游戏后重试。": return "Force-stop the game in Android settings, then retry.";
             case "请从系统设置强行停止网易 UU 和游戏后重试。": return "Force-stop NetEase UU and the game in Android settings, then retry.";
             case "无法确认网易 UU 和游戏已停止。": return "Could not confirm that NetEase UU and the game have stopped.";
+            case "请从系统设置强行停止加速器和游戏后重试。": return "Force-stop the hosting booster and the game in Android settings, then retry.";
+            case "无法确认加速器和游戏已停止。": return "Could not confirm that the hosting booster and the game have stopped.";
             case "检查游戏状态时被中断。": return "The game status check was interrupted.";
             case "写入和自动恢复失败，原始备份仍保存在应用内。": return "The write and automatic recovery failed. The original backup is still stored in the app.";
             case "写入失败，已恢复本次操作前的索引。": return "The write failed. The previous catalog was restored.";

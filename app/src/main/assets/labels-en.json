@@ -20,7 +20,8 @@
     "004192": ["Tyr", "Innocent Bunny", "Clumsy Wuff"],
     "001297": ["Liatris", "Maid Name R", "Sweet Temptation"],
     "068092": ["Valze", "Dominant Santa", "Ace Hunter"],
-    "004292": ["Palette", "Miracle Violet", "Miracle Present"]
+    "004292": ["Palette", "Miracle Violet", "Miracle Present"],
+    "003393": ["Nebris", "New Hire", "Wistful Heart"]
   },
   "variants": {
     "神圣悠丝缇亚·纯白圣诞": "Sacred Justia · Pure Santa",
@@ -32,6 +33,13 @@
     "斐杰·禁忌圣诞": "Valze · Dominant Santa",
     "斐杰·王牌猎人": "Valze · Ace Hunter",
     "帕莱特·奇迹馈赠": "Palette · Miracle Present",
-    "艾尼尔·夜色流影兔女郎": "Eleaneer · Shadow Bunny"
+    "艾尼尔·夜色流影兔女郎": "Eleaneer · Shadow Bunny",
+    "海伦娜·新星": "Helena · Rising Star",
+    "拉菲娜·巡逻战甲": "Rafina · Geared Patroller",
+    "莱维亚·067393": "Levia · 067393",
+    "黎维塔·享乐主义者": "Liberta · Hedonist",
+    "内布利斯·新进员工": "Nebris · New Hire",
+    "内布利斯·格鲁铃（003383）": "Nebris · Gluring (003383)",
+    "内布利斯·缱绻旧忆": "Nebris · Wistful Heart"
   }
 }

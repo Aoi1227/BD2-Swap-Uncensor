@@ -44,7 +44,7 @@ final class ShizukuLink {
     ShizukuLink(Context context, DiagnosticLog diagnostics) {
         this.diagnostics = diagnostics;
         serviceArgs = new Shizuku.UserServiceArgs(new ComponentName(context, CatalogService.class))
-                .processNameSuffix("catalog").version(7).daemon(false);
+                .processNameSuffix("catalog").version(8).daemon(false);
     }
 
     static final String REQUEST_PENDING = "请确认 Shizuku 授权，然后再点一次要执行的按钮。";

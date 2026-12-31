@@ -21,7 +21,8 @@ public final class VerifyDashboard {
     }
 
     static void backups(Path dir, String input) throws Exception {
-        CatalogMigration migration = new CatalogMigration(patch("groups"), patch("groups-2.0.15"),
+        CatalogPatch builtin = patch("groups");
+        CatalogMigration migration = new CatalogMigration(builtin, builtin, patch("groups-2.2.2"), patch("groups-2.0.15"),
                 patch("groups-2.0.13"), patch("groups-2.0.2"), patch("legacy-groups"));
         byte[] catalog = Files.readAllBytes(Path.of(input));
         CatalogMigration.State original = migration.inspect(catalog);

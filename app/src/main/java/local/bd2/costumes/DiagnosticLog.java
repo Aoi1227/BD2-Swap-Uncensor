@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 final class DiagnosticLog {
-    private static final int MAX_CHARS = 20_000;
+    private static final int MAX_CHARS = 40_000;
     private static final List<String> PUBLIC_MESSAGES = Arrays.asList(
             "游戏资源索引大小不匹配，请使用与补丁对应的资源版本。",
             "资源索引版本不匹配，或含有其他方式改过的条目。没有写入文件。",
@@ -30,6 +30,8 @@ final class DiagnosticLog {
             "请从系统设置强行停止游戏后重试。",
             "请从系统设置强行停止网易 UU 和游戏后重试。",
             "无法确认网易 UU 和游戏已停止。",
+            "请从系统设置强行停止加速器和游戏后重试。",
+            "无法确认加速器和游戏已停止。",
             "连接 Shizuku 服务超时。请确认服务仍在运行后重试。",
             "Shizuku 子服务启动失败。",
             "Shizuku 未连接，请启动服务后重试。",

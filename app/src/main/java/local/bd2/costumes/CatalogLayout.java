@@ -14,16 +14,20 @@ final class CatalogLayout {
     private static final String STOCK = "762c846c1b9f8aea05468fb628ce1ac46d72ddc5a1f35f74d870e663eb1d2067";
     private static final byte[] BUILD = "61e82e05584c827220576d628a347623".getBytes(StandardCharsets.US_ASCII);
     private static final String LAYOUT = "72c2ea8584e1250823293ec67a44de0e79892389c84a441450e6abe28a772b8f";
+    private static final String STOCK_24210 = "106a949119489da160b716ae952890509d0a18dea86aa895f01baa20c436e8d7";
+    private static final byte[] BUILD_24210 = "61934cde24bff884f666e3f4b999e10d".getBytes(StandardCharsets.US_ASCII);
+    private static final String LAYOUT_24210 = "0de8d2c0f02265be36da7a8b0715f3ea497c304db1f6b2ba5b8df9a098ab38ef";
     private static final byte[] SUFFIX = ".bundle".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] HASH = "\"m_Hash\":\"".getBytes(StandardCharsets.UTF_16LE);
     private static final byte[] SIZE = "\"m_BundleSize\":".getBytes(StandardCharsets.UTF_16LE);
 
     static boolean matches(String stock, byte[] catalog, List<CatalogPatch.Edit> edits) {
-        if (!STOCK.equals(stock)) return false;
+        boolean current = STOCK_24210.equals(stock);
+        if (!current && !STOCK.equals(stock)) return false;
         try {
             // A catalog still identifying itself as the original build must match it exactly.
-            return !at(catalog, start(catalog, 0, "m_BuildResultHash"), BUILD)
-                    && LAYOUT.equals(fingerprint(catalog, edits));
+            return !at(catalog, start(catalog, 0, "m_BuildResultHash"), current ? BUILD_24210 : BUILD)
+                    && (current ? LAYOUT_24210 : LAYOUT).equals(fingerprint(catalog, edits));
         } catch (IllegalArgumentException invalid) {
             return false;
         }
@@ -41,7 +45,8 @@ final class CatalogLayout {
             int begin = start(catalog, cursor, field);
             int end = begin;
             while (end < catalog.length && catalog[end] != '"') end++;
-            require(end < catalog.length && end - begin <= 25_000_000 && (end - begin) % 4 == 0);
+            // The 2.42.10 key table alone contains 25,177,564 encoded bytes.
+            require(end < catalog.length && end - begin <= 28_000_000 && (end - begin) % 4 == 0);
             digest.update(catalog, cursor, begin - cursor);
             ByteBuffer decoded = Base64.getDecoder().decode(ByteBuffer.wrap(catalog, begin, end - begin));
             byte[] data = decoded.array();

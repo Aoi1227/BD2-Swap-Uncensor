@@ -114,18 +114,27 @@ final class ResourceStore {
         if (candidate.minCode > code) throw new Incompatible();
         if (candidate.revision <= revision() || candidate.revision < highest) return null;
         Plan plan = new Plan(candidate);
+        // A newer full APK can already contain every file in a standalone update.
+        boolean alreadyBundled = active == null;
         for (ResourceManifest.Item file : candidate.files.values()) {
             if (file.source == 0) {
                 try (InputStream input = bundled.open(file.name)) {
                     if (!matches(input, file)) throw new Incompatible();
                 } catch (java.io.FileNotFoundException absent) { throw new Incompatible(); }
             } else {
+                if (alreadyBundled) {
+                    try (InputStream input = bundled.open(file.name)) {
+                        alreadyBundled = matches(input, file);
+                    } catch (java.io.FileNotFoundException missing) {
+                        alreadyBundled = false;
+                    }
+                }
                 File cached = blob(file);
                 if (cached.length() == file.size && PhoneCatalog.hash(cached).equals(file.sha)) continue;
                 if (plan.needed.put(file.sha, file) == null) plan.bytes += file.size;
             }
         }
-        return plan;
+        return alreadyBundled ? null : plan;
     }
 
     private static boolean matches(InputStream in, ResourceManifest.Item item) throws IOException {

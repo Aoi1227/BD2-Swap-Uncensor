@@ -76,11 +76,31 @@ public final class VerifyResourceUpdates {
         String signed = Files.readString(Path.of("resources/manifest.json"));
         byte[] publicKey = Files.readAllBytes(ASSETS.resolve("resources-public.der"));
         ResourceManifest baseline = new ResourceManifest(signed, publicKey);
-        check(baseline.revision == 0);
-        base = new String(Base64.getDecoder().decode(new JSONObject(signed).getString("payload")), StandardCharsets.UTF_8);
+        check(baseline.revision >= 0);
+        // The published manifest may target an older APK. Use the actual build for the test baseline.
+        Set<String> paths = new TreeSet<>(Arrays.asList("groups.json", LABELS, "variants.json"));
+        JSONArray variants = new JSONArray(ResourceStore.text(original("variants.json"), 2_000_000));
+        for (int i = 0; i < variants.length(); ++i) {
+            JSONObject row = variants.getJSONObject(i);
+            paths.add("variants/" + row.getString("apply"));
+            paths.add("variants/" + row.getString("restore"));
+            JSONObject old = row.getJSONObject("previous");
+            for (String key : old.keySet()) paths.add("variants/" + old.getString(key));
+        }
+        JSONArray rows = new JSONArray();
+        for (String name : paths) {
+            byte[] bytes = ResourceStore.read(original(name), 64_000_000);
+            rows.put(new JSONObject().put("name", name).put("sha", CatalogPatch.hash(bytes))
+                    .put("size", bytes.length).put("source", 0));
+        }
+        base = new JSONObject().put("channel", "local.bd2.costumes.resources.v1").put("revision", 0)
+                .put("minCode", 33).put("files", rows).put("notes", "").put("english", "").toString();
         ResourceStore s = store();
         reject(() -> s.plan(signed));
         check(s.plan(sign(new JSONObject(base))) == null);
+        JSONObject included = release(1);
+        included.getJSONArray("files").getJSONObject(0).put("source", 1);
+        check(s.plan(sign(included)) == null);
         JSONObject first = release(1, LABELS);
         String one = sign(first);
         String forged = new JSONObject(one).put("payload", Base64.getEncoder().encodeToString(base.getBytes(StandardCharsets.UTF_8))).toString();

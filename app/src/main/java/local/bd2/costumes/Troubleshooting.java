@@ -29,11 +29,11 @@ enum Troubleshooting {
             "重启 Shizuku 服务，确认授权，并检查系统是否限制后台运行。若仍反复超时，可尝试另一个受支持的 Shizuku 官方稳定版。",
             "Restart Shizuku, check authorization and review background restrictions. If timeouts persist, try another supported official stable release of Shizuku."),
     ACCESS("无法访问游戏文件", "Cannot access game files",
-            "请检查 Shizuku 授权，并确认游戏和本应用在同一用户空间。通过 UU 空间启动游戏时，请选择「UU 空间」。",
-            "Check Shizuku authorization and make sure both apps use the same Android profile. Choose UU Space if you launch the game there."),
+            "请检查 Shizuku 授权和手机用户空间。可在「选择游戏目录」中搜索加速器包名。若游戏只存放在无法访问的私有空间，手动输入路径也无法读取。",
+            "Check Shizuku access and the Android profile. Search for your booster package under Choose Game Folder. Entering a path cannot grant access to private storage."),
     RUNNING("请先停止游戏", "Stop the game first",
-            "等游戏下载完成，再到系统设置中强行停止游戏。使用 UU 空间时也要强行停止网易 UU。返回后重新读取手机状态。",
-            "Finish downloads, then force-stop the game in Android settings. If using UU Space, force-stop NetEase UU as well. Read phone status again."),
+            "等游戏下载完成，再到系统设置中强行停止游戏。使用加速器游戏空间时也要强行停止对应加速器。返回后重新读取手机状态。",
+            "Finish downloads, then force-stop the game and the booster hosting it in Android settings. Read phone status again."),
     MISSING("找不到游戏资源", "Game resources not found",
             "确认选择了正在使用的游戏目录。若目录正确，请将游戏画质调至最高，等资源下载完成后退出游戏，再重新读取。",
             "Check the active game folder. If correct, set graphics to the highest quality, finish downloading resources, close the game and read phone status again."),
@@ -93,7 +93,7 @@ enum Troubleshooting {
         if (text.contains("Shizuku 未连接") || text.startsWith("请先在 Shizuku")) return OFFLINE;
         if (text.contains("Shizuku 的应用管理")) return AUTH;
         if (text.contains("连接 Shizuku 服务超时") || text.contains("Shizuku 子服务启动失败")) return BIND;
-        if (text.contains("强行停止") || text.contains("无法确认网易 UU")) return RUNNING;
+        if (text.contains("强行停止") || text.contains("无法确认网易 UU") || text.contains("无法确认加速器")) return RUNNING;
         if (text.contains("找不到对应的游戏资源文件") || text.equals(GameDirectory.INVALID)) return MISSING;
         if (text.contains("资源索引大小不匹配") || text.contains("资源索引版本不匹配")) return CATALOG;
         if (text.contains("资源文件已有变化") || text.contains("游戏索引已发生其他变化")
